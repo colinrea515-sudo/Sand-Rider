@@ -19,7 +19,7 @@ export class Input {
     if (!airborne) s.steer += h('ArrowRight') - h('ArrowLeft'); else if (this.stick.y) s.pitch -= dz(this.stick.y);
     if (s.boost && T.boost) s.throttle = 1;
     const g = navigator.getGamepads?.()?.[0] || null; 
-    if (g) { const b = (i) => g.buttons[i]?.value || 0; s.throttle = Math.max(s.throttle, b(7)); s.brake = Math.max(s.brake, b(6)); s.steer += dz(g.axes[0] || 0); if (airborne) { s.pitch -= dz(g.axes[1] || 0); s.roll += b(5) - b(4); } s.boost ||= b(0) > .5; s.flare ||= b(1) > .5; this.lookPad = [dz(g.axes[2] || 0) * dt * 2.6, dz(g.axes[3] || 0) * dt * 1.8]; for (const [i, c] of [[3, 'KeyC'], [8, 'KeyR'], [9, 'Escape']]) { if (b(i) > .5 && !this.pads[i]) this.onKey(c); this.pads[i] = b(i) > .5; } } else this.lookPad = null;
+    if (g) { const b = (i) => g.buttons[i]?.value || 0; s.throttle = Math.max(s.throttle, b(7)); s.brake = Math.max(s.brake, b(6)); s.steer += dz(g.axes[0] || 0); if (airborne) { s.pitch -= dz(g.axes[1] || 0); s.roll += b(5) - b(4); } s.boost ||= b(0) > .5; s.flare ||= b(1) > .5; this.lookPad = [dz(g.axes[2] || 0) * dt * 2.6, dz(g.axes[3] || 0) * dt * 1.8]; for (const [i, c] of [[0, 'PadA'], [1, 'PadB'], [12, 'PadUp'], [13, 'PadDown'], [2, 'KeyF'], [3, 'KeyC'], [8, 'KeyR'], [9, 'Escape']]) { if (b(i) > .5 && !this.pads[i]) this.onKey(c); this.pads[i] = b(i) > .5; } } else this.lookPad = null;
     this.trim = Math.max(-.4, Math.min(1.05, this.trim + (h('KeyX') - h('KeyZ')) * dt * .8)); s.hoverTrim = this.trim;
     for (const n of ['steer', 'pitch', 'roll']) s[n] = Math.max(-1, Math.min(1, s[n])); return s;
   }

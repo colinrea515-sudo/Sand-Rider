@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>The Long Erg</title>
-<meta name="claude:search" content="A 3D open-world desert game that runs in the browser. The player rides a hovering speeder bike across endless procedurally generated dunes, launches off their crests, steers through the air and lands on sand, with physics-based gravity. Realistic warm low-sun look with haze, dust trails and a ringed planet in the sky. Also: hoverbike game, sci-fi desert racer, sand dune driving simulator.">
+<meta name="claude:search" content="A 3D open-world desert game that runs in the browser. The player rides a hovering speeder bike across endless procedurally generated dunes, launches off their crests, delivers cargo between settlements for pay, upgrades the bike, steers through the air and lands on sand, with physics-based gravity. Realistic warm low-sun look with haze, dust trails and a ringed planet in the sky. Also: hoverbike game, sci-fi desert racer, sand dune driving simulator.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800&family=Barlow:wght@400;500&display=swap">
@@ -16,7 +16,7 @@
 
 <main id="menu">
   <h1>The Long Erg</h1>
-  <p id="lede">An endless sand sea, one courier speeder, and nothing in your way.</p>
+  <p id="lede">Carry parts between desert settlements. Spend what you earn on a faster, tougher speeder.</p>
   <div id="load"><div class="track"><i id="bar"></i></div><p>Shaping the dunes</p></div>
   <button id="start" hidden>Ride</button>
   <p id="error" role="alert" hidden></p>
@@ -29,6 +29,7 @@
     <div><dt>Z / X</dt><dd>Hover lower, higher</dd></div>
     <div><dt>C, mouse</dt><dd>Change camera, look around</dd></div>
     <div><dt>T</dt><dd>Hold to pass the time</dd></div>
+    <div><dt>F</dt><dd>Trade at a settlement</dd></div>
     <div><dt>M</dt><dd>Sound on or off</dd></div>
     <div><dt>R, H, Esc</dt><dd>Reset or get back on, hide display, pause</dd></div>
   </dl>
@@ -36,13 +37,26 @@
 
 <section id="hud" aria-hidden="true">
   <div id="compass"></div><p id="clock"></p>
+  <div id="goal" hidden><i></i><span></span></div>
+  <div id="haul"></div>
+  <p id="dock"></p>
   <p id="note"></p>
   <div id="dash"><p id="alt"></p><p id="read"><b id="speed">0</b> km/h</p><div class="track"><i id="energy"></i></div></div>
+</section>
+
+<section id="depot" role="dialog" aria-modal="true" hidden>
+  <header><h2 id="town"></h2><p id="purse"></p><button id="leave">Ride on</button></header>
+  <div id="receipts" role="status"></div>
+  <div class="cols">
+    <div><h3>Deliveries</h3><ul id="work"></ul><h4 id="load2"></h4><ul id="aboard"></ul></div>
+    <div><h3>Workshop</h3><ul id="shop"></ul></div>
+  </div>
 </section>
 
 <section id="touch" aria-label="Touch controls">
   <div id="stick"><i></i></div>
   <div id="top"><button id="camBtn">Camera</button><button id="resetBtn">Reset</button><button id="soundBtn">Mute</button></div>
+  <button id="dockBtn" hidden>Trade</button>
   <div id="pedals"><button data-hold="flare">Cushion</button><button data-hold="boost">Boost</button><button data-hold="stop">Brake</button><button data-hold="go" class="go">Throttle</button></div>
 </section>
 <script type="module" src="src/main.js"></script>

@@ -39,3 +39,11 @@ Limits: caves are rock tunnels standing on the surface, because the ground is a 
 - [ ] Frame rate on real GPUs. Development had software rendering only
 
 Limits: moved things return to their places once you are over about 1.2 km away. The bike does not show damage.
+
+## Stage 5: the courier's trade. Built, awaiting tuning from real play
+
+- Settlements offer deliveries. Pay depends on distance, goods and weight, less damage and lateness.
+- Parcels have mass in the physics and are drawn on the bike.
+- Five upgrades with four levels each change the physics (`Courier.spec`) and the bike's model.
+- Measured on a flat test surface, 0-100 km/h and top speed without boost: standard 3.2 s and 340 km/h, 90 kg load 4.0 s and 338, fully upgraded 2.2 s and 415, fully upgraded with 420 kg 4.8 s and 400.
+- Not tuned by a person yet: prices, time limits and how easily parcels are damaged.

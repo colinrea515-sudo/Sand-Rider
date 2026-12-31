@@ -1,6 +1,6 @@
 # The Long Erg
 
-Open-world hover-speeder game set on an endless procedural desert. Three.js (vendored) with a custom renderer, terrain streamer and rigid-body solver. No build step, no install.
+Open-world hover-speeder game set on an endless procedural desert. You are a courier: carry parts between settlements, get paid, and spend it on the bike. Three.js (vendored) with a custom renderer, terrain streamer and rigid-body solver. No build step, no install.
 
 ## Run
 
@@ -10,9 +10,13 @@ Open-world hover-speeder game set on an endless procedural desert. Three.js (ven
 
 It must be served over http; opening index.html from disk will not load the modules.
 
+## The trade
+
+You start with a parcel on board; the ring on screen marks where it goes. Slow down beside a settlement and press F. Parcels are handed over and paid for, and you can take new ones or buy parts in the workshop. Pay depends on distance, goods and weight, and drops if the parcel is damaged by hard landings, collisions or a crash, or if a timed job is late. Parcels have real mass, so a loaded bike pulls away more slowly. Five upgrades (turbines, booster, repulsors, frame, cargo rack) have four levels each. Progress is kept in the browser's local storage.
+
 ## Controls
 
-W/S throttle and brake (S also reverses), A/D steer, Shift boost, arrows pitch and roll in the air, Q/E roll, Space cushions a landing, Z/X hover height, hold T to pass the time, C camera, mouse drag to look, M sound on or off, R reset (or get back on after a crash), H hide display, Esc pause. Gamepad and touch also work.
+W/S throttle and brake (S also reverses), A/D steer, Shift boost, arrows pitch and roll in the air, Q/E roll, Space cushions a landing, Z/X hover height, hold T to pass the time, F trade at a settlement (X on a gamepad), C camera, mouse drag to look, M sound on or off, R reset (or get back on after a crash), H hide display, Esc pause. Gamepad and touch also work.
 
 ## Where things live
 
@@ -37,6 +41,9 @@ W/S throttle and brake (S also reverses), A/D steer, Shift boost, arrows pitch a
 | `src/render/placeModels.js`, `placeRenderer.js`, `placeWorker.js` | Models of the places, their material and lights; built off the main thread |
 | `src/render/looseRenderer.js` | Draws moved rocks, crates and barrels |
 | `src/render/stormSand.js` | Sand flying past in a storm |
+| `src/game/courier.js` | Jobs, pay, damage, upgrades and saving. Prices and goods are at the top |
+| `src/game/depot.js` | Settlement screen, parcel list and destination marker |
+| `src/vehicle/outfit.js` | Parcels and upgrade parts shown on the bike |
 | `src/game/journal.js` | Compass, discoveries, region names |
 | `src/vehicle/` | Bike, rider and scarf models, built in code. `rider.js` poses the rider |
 | `src/game/crash.js` | From coming off to getting back on |

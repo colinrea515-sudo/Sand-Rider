@@ -48,6 +48,9 @@ export class Sound {
     else if (kind === 'rock') { const p = Math.min(2.2, .42 / Math.max(.12, size)); this.ring('rock', .55 * k, p); this.burst('pink', 'bandpass', 900 * p, .9, .8 * k, .07); if (size > .4) this.tone(95, 42, .5 * k, .16); }
     else if (kind === 'body') { this.tone(76, 40, .5 * k, .13); this.burst('pink', 'lowpass', 520, .6, .7 * k, .14); }
     else if (kind === 'crash') { this.tone(130, 28, .9, .7); this.burst('pink', 'lowpass', 2600, .5, 1.2, .7); this.ring('hull', .7); this.ring('barrel', .4, .71); for (let i = 0; i < 7; i++) this.burst('white', 'bandpass', 1400 + this.rnd() * 3600, 3, .35 * (1 - i / 9), .06 + this.rnd() * .08, .05 + i * .07 + this.rnd() * .06); }
+    else if (kind === 'pay') [523, 659, 784, 1047].forEach((f, i) => { this.tone(f, f * .998, .16, .5, i * .075, 'triangle'); this.tone(f * 2.01, f * 2, .05, .3, i * .075); });
+    else if (kind === 'fit') { this.ring('hull', .3, 1.5); this.burst('white', 'bandpass', 3000, 2, .3, .05); this.burst('white', 'bandpass', 2200, 2, .3, .05, .13); this.tone(392, 390, .12, .3, .2, 'triangle'); }
+    else if (kind === 'take') { this.ring('crate', .4); this.burst('pink', 'bandpass', 700, .8, .3, .08); }
     else if (kind === 'boost') { this.tone(150, 42, .45 * gain, .35); this.burst('pink', 'bandpass', 900, .5, .7 * gain, .5, 0, .03); }
   }
   silence(on, t = .08) { this.out.gain.setTargetAtTime(on ? 0 : 1, this.ctx.currentTime, t); }

@@ -38,7 +38,8 @@ export const groundAt = (p, x, z) => { const c = Math.cos(p.yaw), s = Math.sin(p
 export const localSolids = Object.fromEntries(KINDS.map((k) => [k, solids[k]()]));
 
 const A = ['Ashen', 'Quiet', 'Hollow', 'Last', 'Amber', 'Sunken', 'Patient', 'Burnt', 'Far', 'Veiled', 'Bitter', 'Seventh'], S1 = ['Tamsin', 'Oreld', 'Vashka', 'Ine', 'Korrow', 'Maruth', 'Selk', 'Dhurra', 'Yevane', 'Orsk'];
-const nameOf = (kind, r1, r2) => { const a = A[r1 * A.length | 0], s = S1[r2 * S1.length | 0]; return { wreck: `Wreck of the ${a} ${s}`, ruin: `The ${a} Avenue`, outpost: `${s} Station`, arch: `${s}'s Arch`, cave: `The ${a} Vault` }[kind]; };
+const TOWN = ['Tamsin', 'Oreld', 'Vashka', 'Ine', 'Korrow', 'Maruth', 'Selk', 'Dhurra', 'Yevane', 'Orsk', 'Belloc', 'Caddis', 'Thren', 'Ulmer', 'Pesh', 'Nahal', 'Garrick', 'Low Sera', 'Izmet', 'Quill', 'Rasham', 'Fennick', 'Odda', 'Juno', 'Haskel', 'Wend', 'Mirza', 'Copper', 'Lantern', 'Ebb'];
+const nameOf = (kind, r1, r2) => { const a = A[r1 * A.length | 0], s = S1[r2 * S1.length | 0]; return { wreck: `Wreck of the ${a} ${s}`, ruin: `The ${a} Avenue`, outpost: `${TOWN[(r2 * 7919 | 0) % TOWN.length]} ${['Halt', 'Well', 'Cross', 'Reach', 'Haven', 'Landing', 'Post', 'Hollow'][(r1 * 9973 | 0) % 8]}`, arch: `${s}'s Arch`, cave: `The ${a} Vault` }[kind]; };
 
 const cache = new Map();
 /** The place in one CELL, or null. Looks for the flattest ground on offer. */

@@ -4,6 +4,7 @@ import * as THREE from '../../vendor/three.module.min.js';
 import { loft, sweep, pipe, lathe, block, at, Assembly } from './meshkit.js';
 import { objectMaterial } from '../render/objectMaterial.js';
 import { RiderBody } from './rider.js';
+import { Outfit } from './outfit.js';
 import { U, COMMON } from '../render/common.js';
 
 const TEAL = { c: [.055, .195, .205], r: .40, m: .1, k: 1 }, BONE = { c: [.60, .53, .43], r: .5, m: .05, k: 1 }, RUST = { c: [.42, .095, .035], r: .5, m: .05, k: 1 };
@@ -127,7 +128,7 @@ export class SpeederModel {
   constructor(tex) {
     this.glow = { value: new THREE.Vector4(3, 1, 6, 1) }; const mat = objectMaterial(tex, this.glow, { side: THREE.DoubleSide });
     this.group = new THREE.Group(); this.body = new THREE.Mesh(bike(), mat); this.rider = new RiderBody(rider(), objectMaterial(tex, this.glow, { side: THREE.DoubleSide, defines: { SKIN: 1 } })); this.riderCast = new THREE.Mesh(this.rider.geometry, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, colorWrite: false })); this.riderCast.matrixAutoUpdate = false; this.riderCast.frustumCulled = false; this.riderCast.visible = false;
-    this.group.add(this.body); this.scarf = new Scarf(objectMaterial(tex, this.glow, { side: THREE.DoubleSide }));
+    this.group.add(this.body); this.outfit = new Outfit(this.group, mat); this.scarf = new Scarf(objectMaterial(tex, this.glow, { side: THREE.DoubleSide }));
     this.jetMat = jets(); this.jets = [-.55, .55].map((x) => { const m = new THREE.Mesh(this.jetMat.userData.g, this.jetMat); m.position.set(x, .06, 1.5); m.frustumCulled = false; m.layers.set(1); this.group.add(m); return m; /* layer 1: seen by the camera, not by the shadow pass */ });
     this.triangles = (this.body.geometry.index.count + this.rider.geometry.index.count) / 3;
   }

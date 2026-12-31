@@ -1,7 +1,7 @@
 // Finding places: the compass across the top, names when you arrive, and a record that survives a reload.
 import { placesNear } from '../world/places.js';
 import { regionAt, REGION_NAMES } from '../world/terrain.js';
-const KEY = 'long-erg.found', WORD = { wreck: 'Wreck', ruin: 'Ruin', outpost: 'Station', arch: 'Arch', cave: 'Cave' };
+const KEY = 'long-erg.found', WORD = { wreck: 'Wreck', ruin: 'Ruin', outpost: 'Settlement', arch: 'Arch', cave: 'Cave' };
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 export class Journal {

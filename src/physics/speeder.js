@@ -13,6 +13,7 @@ export const SPEC = {
   inertia: [308, 318, 48],         // kg m^2 about pitch, yaw, roll
   thrust: 3300, boost: 3600,       // N
   airThrust: 0.55,                 // the turbines lose the ground-effect inlet cushion in flight
+  drain: 0.14, charge: 0.11,       // boost energy per second, spent and regained
   drag: [0.80, 0.55, 0.36],        // N/(m/s)^2 along body x, y, z
   hover: 1.15, hoverMin: 0.75, hoverMax: 2.2, // m, pad height above sand
   stiffness: 58000, damping: 4700, // N/m and N s/m, all pads together
@@ -142,7 +143,7 @@ export class Speeder {
     const wantBoost = inp.boost && inp.throttle > 0.05;
     if (this.energy <= 0) this.spent = true; if (this.energy > 0.2 || !inp.boost) this.spent = false;
     this.boosting = wantBoost && !this.spent && this.energy > 0;
-    this.energy = clamp(this.energy + dt * (this.boosting ? -0.14 : 0.11), 0, 1);
+    this.energy = clamp(this.energy + dt * (this.boosting ? -S.drain : S.charge), 0, 1);
     let thrust = this.power * S.thrust + (this.boosting ? S.boost : 0);
     thrust *= S.airThrust + (1 - S.airThrust) * held;
     if (inp.brake > 0) {

@@ -50,7 +50,7 @@ async function boot() {
   const slope = (x, z) => normal(x, z, [0, 1, 0]), solids = worldSolids(), stones = looseIndex(), debris = new Debris({ height: ground, normal: slope, solids, source: (x, z) => stones(x, z).concat(propsNear(x, z)) });
   const pipe = new Pipeline(renderer), cam = new ChaseCamera(ground, solids), bike = new Speeder({ solids, debris }), scatter = new ScatterRenderer(scene, tex, { scale: touch ? .65 : 1 }), tracks = new Tracks(renderer), origin = { x: 0, z: 0 }, places = new PlaceRenderer(scene, scatter.shadowScene, tex), weather = new Weather(), storm = new StormSand(dust.scene, touch ? 700 : 1500), journal = new Journal(document.querySelector('#compass'), (m, t) => hud.note(m, t));
 
-  const loose = new LooseRenderer(scene, scatter, tex, debris), crash = new Crash({ height: ground, normal: slope, solids, bike, onBack: (x, z) => { G.place(x, z, cam.yaw); hud.note('Back on'); } }), veil = document.querySelector('#veil'); scatter.shadowScene.add(model.riderCast);
+  const loose = new LooseRenderer(scene, scatter, tex, debris), crash = new Crash({ height: ground, normal: slope, solids, bike, onBack: (x, z) => { G.place(x, z, crash.facing(x, z, cam.yaw)); hud.note('Back on'); } }), veil = document.querySelector('#veil'); scatter.shadowScene.add(model.riderCast);
   const sound = new Player(), heard = { boost: false, surface: 0, rock: 0, salt: 0 };
   /** Tell the sound what is going on. */
   const listen = (dt) => {
@@ -84,6 +84,7 @@ async function boot() {
   addEventListener('blur', () => { if (G.running && !G.auto) { hud.pause(G.paused = true); sound.rest(true); } }); document.addEventListener('visibilitychange', () => { if (document.hidden && G.running && !G.auto) { hud.pause(G.paused = true); sound.rest(true); } });
 
   const size = () => { const dpr = Math.min(devicePixelRatio || 1, touch ? 1.5 : 1.75), w = innerWidth, h = innerHeight; renderer.setPixelRatio(dpr); renderer.setSize(w, h, false); cam.cam.aspect = w / h; if (!G.running && w > h && w > 800) cam.cam.setViewOffset(w, h, -w * .2, 0, w, h); else cam.cam.clearViewOffset(); pipe.resize(w * dpr, h * dpr); pipe.first = true; };
+  const rescale = () => { const c = renderer.domElement; pipe.resize(c.width, c.height); pipe.first = true; }; G.rescale = rescale; // render scale only: touching the canvas size here would blank the frame just drawn
   if (touch) { pipe.samples = 2; pipe.scale = .8; } addEventListener('resize', size); size();
 
   // Interpolated pose, so motion is smooth at any refresh rate
@@ -115,7 +116,7 @@ async function boot() {
   G.draw = (dt) => { lens(dt); tracks.ox = origin.x; tracks.oz = origin.z; tracks.flush(bike.p[0], bike.p[2], dt); dust.flush(); sky.update(cam.cam); pipe.shadowPass(pos, crash.on ? [model.group] : [model.group, model.rider.mesh, model.scarf.mesh]); pipe.worldShadowPass(cam.cam, scatter.shadowScene); pipe.render(scene, cam.cam, dust, dt); G.frames++; };
 
   // Resolution follows the frame time so the ride stays smooth on slower GPUs.
-  let slow = 0, fast = 0; const adapt = (ms) => { if (G.auto || pipe.fx.still > 0) return; if (ms > 21) { slow++; fast = 0; } else if (ms < 12.5) { fast++; slow = Math.max(0, slow - 1); } else { slow = Math.max(0, slow - 1); fast = 0; } if (slow > 45 && pipe.scale > .5) { pipe.scale = Math.max(.5, pipe.scale - .1); if (pipe.scale < .75) pipe.samples = 2; slow = 0; size(); } else if (fast > 400 && pipe.scale < 1) { pipe.scale = Math.min(1, pipe.scale + .1); fast = 0; size(); } };
+  let slow = 0, fast = 0; const adapt = G.adapt = (ms) => { if (G.auto || pipe.fx.still > 0) return; if (ms > 21) { slow++; fast = 0; } else if (ms < 12.5) { fast++; slow = Math.max(0, slow - 1); } else { slow = Math.max(0, slow - 1); fast = 0; } if (slow > 45 && pipe.scale > .5) { pipe.scale = Math.max(.5, pipe.scale - .1); if (pipe.scale < .75) pipe.samples = 2; slow = 0; rescale(); } else if (fast > 400 && pipe.scale < 1) { pipe.scale = Math.min(1, pipe.scale + .1); fast = 0; rescale(); } };
   let last = performance.now(), drawn = 0; const loop = (now) => {
     requestAnimationFrame(loop); if (G.auto) return; const raw = now - last; last = now; const dt = Math.min(.05, raw / 1000);
     if (!G.ready) { terrain.update(cam.p[0], cam.p[2], null, origin); const want = terrain.waiting + terrain.arrived.length, got = terrain.tiles.size; hud.progress(.3 + .7 * got / Math.max(1, got + want)); if (terrain.tiles.size > 60 && terrain.loaded && places.ready) { G.ready = true; G.readyAt = Math.round(performance.now()); terrain.loading(false); hud.ready(G.restored); } else if (now - drawn < 450) return; }

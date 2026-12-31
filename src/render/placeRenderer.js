@@ -30,7 +30,7 @@ const material = (tex) => new THREE.ShaderMaterial({
       // Sand lies on whatever faces up and banks against the foot of things.
       float sand = smoothstep(.55, .86, N.y + (g2.g - .5) * .35) * smoothstep(.15, .5, vS) * .92; sand = max(sand, smoothstep(1.1, .1, vL.y + (g1.r - .5) * 2.4) * .55 * smoothstep(.1, .4, vS)); if (vM.z > .5) sand = 0.; if (rough < .3) sand *= .45;
       alb = mix(alb, vec3(.56, .335, .175) * (.9 + .2 * g2.r), sand); rough = mix(rough, .8, sand); metal *= 1. - sand;
-      vec3 f0 = mix(vec3(.04), alb, metal), da = alb * (1. - metal); float nl = max(0., dot(N, uSunDir)), nv = max(.03, dot(N, V)), a = max(.05, rough * rough); vec3 H = normalize(uSunDir + V);
+      vec3 f0 = mix(vec3(.04), alb, metal), da = alb * (1. - metal); float nl = max(0., dot(N, uSunDir)), nv = clamp(dot(N, V), .03, 1.), a = max(.05, rough * rough); vec3 H = normalize(uSunDir + V);
       float el = asin(clamp(uSunDir.y, -1., 1.)), hz = (uSunDir.x > 0. ? uLine.x : uLine.y) - clamp(vL.y, 0., 30.) * .002, sh = smoothstep(-.010, .026, el - hz) * smoothstep(-.05, .10, dot(Ng, uSunDir));
       if (sh > 0. && nl > 0.) sh *= bikeShadow(vP, Ng) * (dist < 240. ? min(1., worldShadow(vP, Ng * 1.6)) : smoothstep(.05, .35, vS));
       vec3 F = F_Schlick(f0, max(0., dot(V, H))), col = uSunCol * nl * sh * (da / PI * (1. - F) + D_GGX(max(0., dot(N, H)), a) * V_Smith(max(nl, .01), nv, a) * F);

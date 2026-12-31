@@ -19,7 +19,7 @@ export const SPEC = {
   maxPadG: 13,                     // repulsor saturation, in g
   grip: 1.7,                       // sideways force limit as a multiple of repulsor load
   bank: 0.60,                      // rad at full lock
-  tough: 15,                       // m/s straight into rock that the bike and rider can take
+  tough: 45,                       // m/s (160 km/h) straight into rock that the bike and rider can take
 };
 const PADS = [[-0.62, -0.2, -1.15], [0.62, -0.2, -1.15], [-0.62, -0.2, 1.05], [0.62, -0.2, 1.05]];
 const HULL = [[0, -0.12, -1.95], [0, 0, 1.75], [-0.85, -0.18, 0.8], [0.85, -0.18, 0.8], [-0.75, -0.2, -1.1], [0.75, -0.2, -1.1], [0, -0.42, 0], [0, 1.15, 0]];

@@ -12,16 +12,19 @@ export class Pipeline {
     this.prevVP = new THREE.Matrix4(); this.VP = new THREE.Matrix4(); this.first = true;
     this.blur = new Pass(`uniform sampler2D uScene, uDust; uniform highp sampler2D uDepth; uniform mat4 uInv, uPrev; uniform float uAmt, uTime, uHeat, uAspect; uniform vec2 uRes; uniform sampler2D uNoise, uShaft; uniform vec4 uJet[2]; uniform vec2 uJetK; uniform vec3 uShaftCol;
       float ign(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(.06711056, .00583715)))); }
+      // One pixel that is not a number would be spread by bloom into a black block, so none gets past here. Tested by bits: compilers may drop isnan().
+      bool sound(vec4 c){ return !any(equal(floatBitsToUint(c) & uvec4(0x7f800000u), uvec4(0x7f800000u))); }
+      vec4 mend(vec2 u){ vec4 c = textureLod(uScene, u, 0.); if (sound(c)) return c; vec4 s = vec4(0.); float n = 0.; for (int i = 0; i < 8; i++){ float a = float(i) * .7854; vec4 q = textureLod(uScene, u + vec2(cos(a), sin(a)) * 3. / uRes, 0.); if (sound(q)){ s += q; n += 1.; } } return n > 0. ? s / n : vec4(0., 0., 0., 1.); }
       vec2 wob(vec2 p, float f){ return texture(uNoise, p * f + vec2(0., -uTime * .11)).rg + texture(uNoise, p * f * 2.3 + vec2(.4, -uTime * .19)).gr - 1.; }
-      void main(){ vec2 vUv = vUv; vec4 c = texture(uScene, vUv);
+      void main(){ vec2 vUv = vUv; vec4 c = mend(vUv);
         // Hot air. Over distant ground the wobble grows with the path length; behind the turbines it follows the plume.
         vec2 off = vec2(0.); vec2 q = vUv * vec2(uAspect, 1.);
         if (c.a > .5){ float z0 = texture(uDepth, vUv).r; vec4 w0 = uInv * vec4(vUv * 2. - 1., z0 * 2. - 1., 1.); vec4 n0 = uInv * vec4(vUv * 2. - 1., -1., 1.); vec3 d0 = w0.xyz / w0.w - n0.xyz / n0.w; float L = length(d0); float low = 1. - smoothstep(.02, .10, abs(d0.y / L)); off += wob(q * vec2(1., 2.2), 2.4) * smoothstep(350., 3500., L) * low * uHeat * .0024; }
         for (int i = 0; i < 2; i++){ vec2 a = uJet[i].xy * vec2(uAspect, 1.), b = uJet[i].zw * vec2(uAspect, 1.) - a; float h = clamp(dot(q - a, b) / max(dot(b, b), 1e-6), 0., 1.), r = uJetK.y * (.8 + 1.6 * h); off += wob(q, 7.) * exp(-dot(q - a - b * h, q - a - b * h) / (r * r)) * (1. - h * h) * uJetK.x * .0045; }
-        if (dot(off, off) > 1e-9){ vec2 u2 = clamp(vUv + off, .001, .999); vec4 c2 = texture(uScene, u2); if (c2.a > .5 || c.a < .5){ c = c2; vUv = u2; } }
-        vec4 du = texture(uDust, vUv); vec3 s = c.rgb;
+        if (dot(off, off) > 1e-9){ vec2 u2 = clamp(vUv + off, .001, .999); vec4 c2 = mend(u2); if (c2.a > .5 || c.a < .5){ c = c2; vUv = u2; } }
+        vec4 du = texture(uDust, vUv); if (!sound(du)) du = vec4(0.); vec3 s = c.rgb;
         if (uAmt > 0. && c.a > .5){ float z = texture(uDepth, vUv).r; vec4 w = uInv * vec4(vUv * 2. - 1., z * 2. - 1., 1.); vec4 p = uPrev * vec4(w.xyz / w.w, 1.); vec2 v = (vUv - (p.xy / p.w * .5 + .5)) * uAmt; float l = length(v * uRes); 
-          if (p.w > 0. && l > 1.){ v *= min(1., uRes.y * .035 / l); vec3 a = vec3(0.); float n = 0., j = ign(gl_FragCoord.xy); for (int i = 0; i < 9; i++){ vec4 q = textureLod(uScene, clamp(vUv - v * ((float(i) + j) / 9. - .5), .001, .999), 0.); float k = q.a > .5 ? 1. : 0.; a += min(q.rgb, vec3(60.)) * k; n += k; } s = a / max(n, 1.); } }
+          if (p.w > 0. && l > 1.){ v *= min(1., uRes.y * .035 / l); vec3 a = vec3(0.); float n = 0., j = ign(gl_FragCoord.xy); for (int i = 0; i < 9; i++){ vec4 q = textureLod(uScene, clamp(vUv - v * ((float(i) + j) / 9. - .5), .001, .999), 0.); if (sound(q) && q.a > .5){ a += min(q.rgb, vec3(60.)); n += 1.; } } s = a / max(n, 1.); } }
         o = vec4(s * (1. - du.a) + du.rgb + uShaftCol * texture(uShaft, vUv).r, 1.); }`, { uScene: { value: null }, uDust: { value: null }, uDepth: { value: null }, uInv: { value: new THREE.Matrix4() }, uPrev: { value: this.prevVP }, uAmt: { value: 1 }, uRes: { value: new THREE.Vector2() }, uTime: U.uTime, uNoise: U.uNoise, uHeat: { value: 1 }, uAspect: { value: 1 }, uJet: { value: [new THREE.Vector4(), new THREE.Vector4()] }, uJetK: { value: new THREE.Vector2(0, 1) }, uShaft: { value: null }, uShaftCol: { value: new THREE.Vector3() } });
     // Light shafts: how much open sky lies between each pixel and the sun, on screen.
     this.shaft = new Pass(`uniform highp sampler2D uDepth; uniform vec2 uSun; uniform float uAspect; float ign(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(.06711056, .00583715)))); }

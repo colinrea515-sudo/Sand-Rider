@@ -26,9 +26,9 @@ uniform float uTime; uniform vec3 uSunDir, uSunCol; uniform sampler2D uSky, uIrr
 uniform highp sampler2DShadow uShadow; uniform mat4 uShadowMat; uniform float uShadowSpan;
 uniform highp sampler2DShadow uShadow2; uniform mat4 uShadowMat2; uniform vec4 uBike; uniform float uBikeSun;
 const vec2 WIND = ${WIND_GLSL};
-vec2 skyUv(vec3 d){ float e = asin(clamp(d.y, -1., 1.)) / (PI * .5); return vec2(atan(d.z, d.x) / (2. * PI) + .5, .5 + .5 * sign(e) * sqrt(abs(e))); }
+vec2 skyUv(vec3 d){ float e = asin(clamp(d.y, -1., 1.)) / (PI * .5); return vec2(atan(d.z, d.x + 1e-7) / (2. * PI) + .5, .5 + .5 * sign(e) * sqrt(abs(e))); }
 vec3 skyLut(vec3 d, float lod){ return textureLod(uSky, skyUv(d), lod).rgb; }
-vec3 irradiance(vec3 n){ return textureLod(uIrr, vec2(atan(n.z, n.x) / (2. * PI) + .5, asin(clamp(n.y, -1., 1.)) / PI + .5), 0.).rgb; }
+vec3 irradiance(vec3 n){ return textureLod(uIrr, vec2(atan(n.z, n.x + 1e-7) / (2. * PI) + .5, asin(clamp(n.y, -1., 1.)) / PI + .5), 0.).rgb; }
 float hash12(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 
 uniform float uHaze, uMoon; uniform vec4 uStorm; uniform vec3 uStormO, uStormSun, uSunTrue;
@@ -78,7 +78,7 @@ vec3 lamps(vec3 p, vec3 n){ vec3 s = vec3(0.); if (uLampP.w > .001){ vec3 d = p 
   if (uPost.w > .001){ vec3 d = uPost.xyz - p; float r = length(d); s += vec3(1., .55, .24) * uPost.w * (.35 + .65 * max(0., dot(n, d / r))) / (1. + r * r * .02); } return s; }
 float D_GGX(float nh, float a){ float a2 = a * a, d = nh * nh * (a2 - 1.) + 1.; return a2 / (PI * d * d); }
 float V_Smith(float nl, float nv, float a){ float a2 = a * a; return .5 / (nl * sqrt(nv * nv * (1. - a2) + a2) + nv * sqrt(nl * nl * (1. - a2) + a2) + 1e-5); }
-vec3 F_Schlick(vec3 f0, float u){ return f0 + (1. - f0) * pow(1. - u, 5.); }
+vec3 F_Schlick(vec3 f0, float u){ return f0 + (1. - f0) * pow(clamp(1. - u, 0., 1.), 5.); } // rounding can push u past 1, and a negative base is NaN on many GPUs
 `;
 
 /** Full-screen pass helper. */

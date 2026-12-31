@@ -49,7 +49,7 @@ function rockMaterial(tex, depth) {
       void main(){ vec3 V = cameraPosition - vP; float dist = length(V); V /= dist; vec3 N0 = normalize(vN), N; float h1, h2; vec3 a = tp(vP / 4., N0, h1), b = tp(vP / 16. + vI.y, N0, h2); N = normalize(N0 + a * .55 * (1. - smoothstep(40., 200., dist)) + b * .45);
         vec3 n1 = texture(uNoise, vP.xz / 16. + vP.y * .09).rgb; vec3 alb = mix(vec3(.300, .150, .092), vec3(.470, .305, .195), fract(vI.y * 5.)); alb = mix(alb, vec3(.155, .088, .064), smoothstep(.45, .8, n1.g) * .55 * smoothstep(.1, .8, N0.y + .3)); alb *= .55 + .5 * h2 + .35 * h1;
         float drift = max(smoothstep(.80, .97, N.y + (n1.r - .5) * .4) * .65, 1. - smoothstep(.0, .16, vH + (n1.g - .5) * .12)); alb = mix(alb, vec3(.56, .33, .17), drift);
-        float nl = max(0., dot(N, uSunDir)), nv = max(.03, dot(N, V)), sun = skySun(vI.zw) * bikeShadow(vP, N0) * worldShadow(vP, N0); vec3 H = normalize(uSunDir + V);
+        float nl = max(0., dot(N, uSunDir)), nv = clamp(dot(N, V), .03, 1.), sun = skySun(vI.zw) * bikeShadow(vP, N0) * worldShadow(vP, N0); vec3 H = normalize(uSunDir + V);
         vec3 col = uSunCol * sun * nl * (alb / PI + D_GGX(max(0., dot(N, H)), .5) * V_Smith(max(nl, .01), nv, .5) * F_Schlick(vec3(.035), max(0., dot(V, H))));
         float ao = mix(.45, 1., smoothstep(-.1, .55, vH)) * mix(.6, 1., smoothstep(-.8, .4, N0.y)); col += alb / PI * (irradiance(N) + uSunCol * max(.12, uSunDir.y) * vec3(.55, .33, .17) * .28 * (1. - N.y)) * ao * caveSky(vP) + alb / PI * lamps(vP, N);
         o = vec4(aerial(col, cameraPosition, -V, dist), 1.); }` });

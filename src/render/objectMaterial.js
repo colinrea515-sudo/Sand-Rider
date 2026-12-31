@@ -40,7 +40,7 @@ export function objectMaterial(tex, glow, opts = {}) {
         float cs = caveSky(vP); float set = smoothstep(.15, .95, N.y) * smoothstep(.30, .75, g1.r * .5 + g2.r * .5) * .55 + smoothstep(.12, -.35, vL.y) * .35 * smoothstep(.3, .7, g2.g);
         if (kind > 1.5) set *= .35; if (vM.z < .5){ alb = mix(alb, vec3(.50, .33, .19), set); rough = mix(rough, .92, set); metal *= 1. - set; }
         vec3 f0 = mix(vec3(.04), alb, metal), da = alb * (1. - metal);
-        float nl = max(0., dot(N, uSunDir)), nv = max(.02, dot(N, V)); vec3 H = normalize(uSunDir + V); float a = max(.03, rough * rough);
+        float nl = max(0., dot(N, uSunDir)), nv = clamp(dot(N, V), .02, 1.); vec3 H = normalize(uSunDir + V); float a = max(.03, rough * rough);
         float sh = nl > 0. ? bikeShadow(vP, N * 1.4) * uBikeSun * worldShadow(vP, N) : 0.; vec3 F = F_Schlick(f0, max(0., dot(V, H)));
         vec3 col = uSunCol * nl * sh * (da / PI * (1. - F) + D_GGX(max(0., dot(N, H)), a) * V_Smith(nl, nv, a) * F);
         if (kind > 1.5) col += uSunCol * sh * alb * .05 * pow(1. - nv, 3.);

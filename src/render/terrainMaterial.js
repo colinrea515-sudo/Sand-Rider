@@ -76,7 +76,7 @@ export function terrainMaterial(tex) {
         float sun = smoothstep(-.010, .026, el - hz); float bs = 1.; vec3 dB = vP - uBike.xyz;
         if (sun > 0.) bs = bikeShadow(vP, N0) * (dist < 240. ? worldShadow(vP, N0) : 1.);
         float gl = smoothstep(0., .10, dot(N0, uSunDir)); sun *= gl;
-        float nl = max(0., dot(N, uSunDir)), nv = max(.03, dot(N, V)); vec3 Hh = normalize(uSunDir + V); float nh = max(0., dot(N, Hh)), vh = max(0., dot(V, Hh));
+        float nl = max(0., dot(N, uSunDir)), nv = clamp(dot(N, V), .03, 1.); vec3 Hh = normalize(uSunDir + V); float nh = max(0., dot(N, Hh)), vh = max(0., dot(V, Hh));
         // Oren-Nayar: sand is matte and throws light back toward the sun.
         float s = dot(uSunDir, V) - nl * nv, on = .74 + .26 * s / (s > 0. ? max(nl, nv) : 1.);
         vec3 dif = alb / PI * nl * clamp(on, .4, 1.25);
@@ -95,7 +95,7 @@ export function terrainMaterial(tex) {
         // --- Sand carried in sheets just above the surface, thickest where wind crosses a crest
         float gust = texture(uNoise, vec2(w.x / 256. - uTime * .030, w.y / 256.)).r; vec2 sw = vec2(w.x / 64. - uTime * .19, w.y / 16.);
         float st = texture(uNoise, sw).b * texture(uNoise, sw * vec2(2., 1.) + vec2(-uTime * .11, .31)).b;
-        float graz = pow(1. - max(0., dot(N0, V)), 2.); float blow = smoothstep(.20, .62, st) * smoothstep(.42, .75, gust) * (.12 + .9 * smoothstep(.02, .5, curv)) * (1. - lee) * graz * (1. - smoothstep(300., 900., dist));
+        float graz = pow(1. - clamp(dot(N0, V), 0., 1.), 2.); float blow = smoothstep(.20, .62, st) * smoothstep(.42, .75, gust) * (.12 + .9 * smoothstep(.02, .5, curv)) * (1. - lee) * graz * (1. - smoothstep(300., 900., dist));
         vec3 dust = vec3(.66, .46, .30) * (uSunCol * max(sun, .06) * (.10 + .24 * pow(max(0., -dot(V, uSunDir)), 5.)) + irradiance(vec3(0., 1., 0.)) / PI);
         col = mix(col, dust, clamp(blow * .62, 0., .7));
         o = vec4(aerial(col, cameraPosition, -V, dist), 1.);

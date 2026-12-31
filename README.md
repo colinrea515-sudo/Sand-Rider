@@ -5,14 +5,14 @@ Open-world hover-speeder game set on an endless procedural desert. Three.js (ven
 ## Run
 
     npm start        # then open http://localhost:8080
-    npm test         # physics and terrain tests
+    npm test         # physics, terrain, crash and sound-mix tests
     node tests/e2e.mjs   # plays the game in a browser (needs Playwright)
 
 It must be served over http; opening index.html from disk will not load the modules.
 
 ## Controls
 
-W/S throttle and brake (S also reverses), A/D steer, Shift boost, arrows pitch and roll in the air, Q/E roll, Space cushions a landing, Z/X hover height, hold T to pass the time, C camera, mouse drag to look, R reset, H hide display, Esc pause. Gamepad and touch also work.
+W/S throttle and brake (S also reverses), A/D steer, Shift boost, arrows pitch and roll in the air, Q/E roll, Space cushions a landing, Z/X hover height, hold T to pass the time, C camera, mouse drag to look, M sound on or off, R reset (or get back on after a crash), H hide display, Esc pause. Gamepad and touch also work.
 
 ## Where things live
 
@@ -28,12 +28,18 @@ W/S throttle and brake (S also reverses), A/D steer, Shift boost, arrows pitch a
 | `src/world/weather.js` | Clock, haze, sandstorm fronts, wind |
 | `src/physics/shapes.js` | Ball, rod and box collision |
 | `src/physics/speeder.js` | Six-degree-of-freedom bike. `SPEC` at the top is the tuning sheet |
+| `src/physics/debris.js` | Loose rocks, crates and barrels as rigid bodies |
+| `src/physics/ragdoll.js` | The rider's body after coming off |
+| `src/audio/mix.js` | What should be heard, from what the bike and weather are doing. The place to balance levels |
+| `src/audio/sound.js`, `player.js` | Synthesised sound layers and impacts; start, pause and mute |
 | `src/render/` | Atmosphere, sand and rock, bike material, dust, post-processing |
 | `src/render/scatterRenderer.js`, `tracks.js` | Rock and plant models, instancing; wakes in the sand |
-| `src/render/placeModels.js`, `placeRenderer.js` | Models of the places, their material and lights |
+| `src/render/placeModels.js`, `placeRenderer.js`, `placeWorker.js` | Models of the places, their material and lights; built off the main thread |
+| `src/render/looseRenderer.js` | Draws moved rocks, crates and barrels |
 | `src/render/stormSand.js` | Sand flying past in a storm |
 | `src/game/journal.js` | Compass, discoveries, region names |
-| `src/vehicle/` | Bike, rider and scarf models, built in code |
+| `src/vehicle/` | Bike, rider and scarf models, built in code. `rider.js` poses the rider |
+| `src/game/crash.js` | From coming off to getting back on |
 | `src/game/` | Camera, input, HUD |
 | `assets/` | Textures baked by `tools/bake_textures.py` |
 | `docs/ROADMAP.md` | Stages, status, technical decisions |

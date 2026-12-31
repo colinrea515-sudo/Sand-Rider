@@ -12,6 +12,8 @@
 <body data-state="menu">
 <canvas id="view" tabindex="0" aria-label="Game view"></canvas>
 
+<div id="veil" aria-hidden="true"></div>
+
 <main id="menu">
   <h1>The Long Erg</h1>
   <p id="lede">An endless sand sea, one courier speeder, and nothing in your way.</p>
@@ -27,7 +29,8 @@
     <div><dt>Z / X</dt><dd>Hover lower, higher</dd></div>
     <div><dt>C, mouse</dt><dd>Change camera, look around</dd></div>
     <div><dt>T</dt><dd>Hold to pass the time</dd></div>
-    <div><dt>R, H, Esc</dt><dd>Reset, hide display, pause</dd></div>
+    <div><dt>M</dt><dd>Sound on or off</dd></div>
+    <div><dt>R, H, Esc</dt><dd>Reset or get back on, hide display, pause</dd></div>
   </dl>
 </main>
 
@@ -39,7 +42,7 @@
 
 <section id="touch" aria-label="Touch controls">
   <div id="stick"><i></i></div>
-  <div id="top"><button id="camBtn">Camera</button><button id="resetBtn">Reset</button></div>
+  <div id="top"><button id="camBtn">Camera</button><button id="resetBtn">Reset</button><button id="soundBtn">Mute</button></div>
   <div id="pedals"><button data-hold="flare">Cushion</button><button data-hold="boost">Boost</button><button data-hold="stop">Brake</button><button data-hold="go" class="go">Throttle</button></div>
 </section>
 <script type="module" src="src/main.js"></script>

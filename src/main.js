@@ -5,15 +5,19 @@ import { terrainMaterial } from './render/terrainMaterial.js';
 import { Pipeline } from './render/pipeline.js';
 import { Dust, SandEmitter } from './render/dust.js';
 import { TerrainSystem } from './world/terrainSystem.js';
-import { height } from './world/terrain.js';
-import { solidIndex } from './world/scatter.js';
+import { height, normal, out } from './world/terrain.js';
+import { Debris } from './physics/debris.js';
+import { LooseRenderer } from './render/looseRenderer.js';
+import { Crash } from './game/crash.js';
+import { Player } from './audio/player.js';
+import { solidIndex, looseIndex } from './world/scatter.js';
 import { ScatterRenderer } from './render/scatterRenderer.js';
 import { PlaceRenderer } from './render/placeRenderer.js';
 import { StormSand } from './render/stormSand.js';
 import { Weather, STORM } from './world/weather.js';
 import { Journal } from './game/journal.js';
 import { WIND } from './world/terrain.js';
-import { placeSolids, caveDepth } from './world/places.js';
+import { placeSolids, propsNear, caveDepth } from './world/places.js';
 import { Tracks } from './render/tracks.js';
 import { Speeder } from './physics/speeder.js';
 import { SpeederModel } from './vehicle/speederModel.js';
@@ -42,12 +46,22 @@ async function boot() {
   const scene = new THREE.Scene(); scene.matrixWorldAutoUpdate = false;
   const sky = new Sky(renderer); scene.add(sky.mesh);
   const split = touch ? 1.5 : 1.9; U.uSplit.value = split; const terrain = new TerrainSystem(scene, terrainMaterial(tex), { split, viewDist: touch ? 9000 : 13000, cache: touch ? 380 : 620 });
-  const model = new SpeederModel(tex), dust = new Dust(tex), sand = new SandEmitter(dust, ground); scene.add(model.group, model.scarf.mesh);
-  const pipe = new Pipeline(renderer), cam = new ChaseCamera(ground), bike = new Speeder({ solids: worldSolids() }), scatter = new ScatterRenderer(scene, tex, { scale: touch ? .65 : 1 }), tracks = new Tracks(renderer), origin = { x: 0, z: 0 }, places = new PlaceRenderer(scene, scatter.shadowScene, tex), weather = new Weather(), storm = new StormSand(dust.scene, touch ? 700 : 1500), journal = new Journal(document.querySelector('#compass'), (m, t) => hud.note(m, t));
+  const model = new SpeederModel(tex), dust = new Dust(tex), sand = new SandEmitter(dust, ground); scene.add(model.group, model.rider.mesh, model.scarf.mesh);
+  const slope = (x, z) => normal(x, z, [0, 1, 0]), solids = worldSolids(), stones = looseIndex(), debris = new Debris({ height: ground, normal: slope, solids, source: (x, z) => stones(x, z).concat(propsNear(x, z)) });
+  const pipe = new Pipeline(renderer), cam = new ChaseCamera(ground, solids), bike = new Speeder({ solids, debris }), scatter = new ScatterRenderer(scene, tex, { scale: touch ? .65 : 1 }), tracks = new Tracks(renderer), origin = { x: 0, z: 0 }, places = new PlaceRenderer(scene, scatter.shadowScene, tex), weather = new Weather(), storm = new StormSand(dust.scene, touch ? 700 : 1500), journal = new Journal(document.querySelector('#compass'), (m, t) => hud.note(m, t));
 
-  const G = { weather, journal, storm, places, scatter, tracks, bike, cam, terrain, pipe, dust, sky, model, origin, scene, renderer, hud, U, running: false, paused: false, frames: 0, stats: { jump: 0 } };
+  const loose = new LooseRenderer(scene, scatter, tex, debris), crash = new Crash({ height: ground, normal: slope, solids, bike, onBack: (x, z) => { G.place(x, z, cam.yaw); hud.note('Back on'); } }), veil = document.querySelector('#veil'); scatter.shadowScene.add(model.riderCast);
+  const sound = new Player(), heard = { boost: false, surface: 0, rock: 0, salt: 0 };
+  /** Tell the sound what is going on. */
+  const listen = (dt) => {
+    const b = bike, slip = Math.abs(b.v[0] * b.right[0] + b.v[1] * b.right[1] + b.v[2] * b.right[2]); if ((heard.surface -= dt) < 0) { heard.surface = .15; height(b.p[0], b.p[2]); heard.rock = out.rock; heard.salt = out.salt; }
+    const d = Math.hypot(cam.p[0] - b.p[0], cam.p[1] - b.p[1], cam.p[2] - b.p[2]); if (b.boosting && !heard.boost) sound.strike('boost', 20); heard.boost = b.boosting;
+    sound.update(dt, { power: b.power, boost: b.boosting, speed: crash.on ? crash.doll.speed : b.speed, load: b.load, clearance: b.clearance, airTime: b.airTime, slip: crash.on ? 0 : slip, storm: weather.inside, shelter, rock: heard.rock, salt: heard.salt, away: crash.on ? d : 0, aboard: cam.mode === 3 && !crash.on, dead: b.crashed > 0 });
+  };
+  const strike = (kind, into, p, opts) => { const d = Math.hypot(p[0] - cam.p[0], p[1] - cam.p[1], p[2] - cam.p[2]); sound.strike(kind, into, { ...opts, gain: (opts?.gain ?? 1) / (1 + (Math.max(0, d - 6) / 14) ** 2) }); };
+  const G = { sound, debris, loose, crash, weather, journal, storm, places, scatter, tracks, bike, cam, terrain, pipe, dust, sky, model, origin, scene, renderer, hud, U, dusty: 0, running: false, paused: false, frames: 0, stats: { jump: 0 } };
   const rebase = (force) => { const x = Math.round(cam.p[0] / REBASE) * REBASE, z = Math.round(cam.p[2] / REBASE) * REBASE; if (!force && Math.abs(cam.p[0] - origin.x) < REBASE && Math.abs(cam.p[2] - origin.z) < REBASE) return; const dx = x - origin.x, dz = z - origin.z; if (!dx && !dz) return; origin.x = x; origin.z = z; dust.shift(dx, dz); model.scarf.shift(dx, dz); pipe.shift(dx, dz); };
-  G.place = (x, z, h = 0, v = 0) => { bike.place(x, z, h, v); cam.snap(bike); cam.p = [...bike.p]; model.scarf.fresh = true; rebase(true); sand.last = null; tracks.last = null; pipe.first = true; };
+  G.place = (x, z, h = 0, v = 0) => { crash.on = false; crash.leaving = 0; bike.place(x, z, h, v); cam.snap(bike); cam.p = [...bike.p]; model.scarf.fresh = true; rebase(true); sand.last = null; tracks.last = null; pipe.first = true; };
   let shelter = 0, lampOn = 0, baked = 1e9; const bakeSky = (force) => { const a = weather.angle; if (!force && Math.abs(a - baked) < .0021) return; baked = a; sky.setAngle(a); }; G.bakeSky = bakeSky; bakeSky(true);
   /** Weather and light that follow the bike's position. */
   const air = (dt) => {
@@ -63,10 +77,11 @@ async function boot() {
   if (saved?.hour) { weather.hour = saved.hour; weather.day = saved.day; bakeSky(true); } if (saved?.p) { G.place(saved.p[0], saved.p[1], saved.h || 0); G.restored = true; } else G.place(SPAWN.x, SPAWN.z, SPAWN.heading);
   self.claude?.hot?.snapshot?.(() => ({ hour: weather.hour, day: weather.day, p: [bike.p[0], bike.p[2]], h: Math.atan2(bike.fwd[0], -bike.fwd[2]) }));
 
-  const input = new Input(canvas, { onLook: (x, y) => cam.drag(x, y), onKey: (c) => { if (c === 'KeyC' && G.running) { cam.mode = (cam.mode + 1) % MODES.length; hud.note(`${MODES[cam.mode]} camera`); } if (c === 'KeyR' && G.running) { G.place(bike.p[0], bike.p[2], cam.yaw); hud.note('Bike reset'); } if (c === 'KeyH') hud.toggle(); if (c === 'Escape' || c === 'KeyP') G.running && hud.pause(G.paused = !G.paused); if (c === 'Enter' && !G.running && G.ready) G.start(); } });
+  const input = new Input(canvas, { onLook: (x, y) => cam.drag(x, y), onKey: (c) => { if (c === 'KeyC' && G.running) { cam.mode = (cam.mode + 1) % MODES.length; hud.note(`${MODES[cam.mode]} camera`); } if (c === 'KeyR' && G.running && crash.on) crash.back(); else if (c === 'KeyR' && G.running) { G.place(bike.p[0], bike.p[2], cam.yaw); hud.note('Bike reset'); } if (c === 'KeyH') hud.toggle(); if (c === 'KeyM') { hud.note(sound.mute() ? 'Sound off' : 'Sound on'); document.querySelector('#soundBtn').textContent = sound.muted ? 'Unmute' : 'Mute'; } if (c === 'Escape' || c === 'KeyP') if (G.running) { hud.pause(G.paused = !G.paused); sound.rest(G.paused); } if (c === 'Enter' && !G.running && G.ready) G.start(); } });
   input.bindTouch(document.querySelector('#touch')); G.input = input; document.querySelector('#camBtn').onclick = () => input.onKey('KeyC'); document.querySelector('#resetBtn').onclick = () => input.onKey('KeyR');
-  G.start = () => { G.running = true; G.paused = false; input.enabled = true; cam.homing = 3; cam.look.idle = 9; cam.cam.clearViewOffset(); hud.start(touch); canvas.focus(); }; document.querySelector('#start').onclick = () => (G.paused ? hud.pause(G.paused = false) : G.start());
-  addEventListener('blur', () => { if (G.running && !G.auto) hud.pause(G.paused = true); });
+  document.querySelector('#soundBtn').onclick = () => input.onKey('KeyM'); if (sound.muted) document.querySelector('#soundBtn').textContent = 'Unmute';
+  G.start = () => { sound.start(); G.running = true; G.paused = false; input.enabled = true; cam.homing = 3; cam.look.idle = 9; cam.cam.clearViewOffset(); hud.start(touch); canvas.focus(); }; document.querySelector('#start').onclick = () => (G.paused ? (hud.pause(G.paused = false), sound.rest(false)) : G.start());
+  addEventListener('blur', () => { if (G.running && !G.auto) { hud.pause(G.paused = true); sound.rest(true); } }); document.addEventListener('visibilitychange', () => { if (document.hidden && G.running && !G.auto) { hud.pause(G.paused = true); sound.rest(true); } });
 
   const size = () => { const dpr = Math.min(devicePixelRatio || 1, touch ? 1.5 : 1.75), w = innerWidth, h = innerHeight; renderer.setPixelRatio(dpr); renderer.setSize(w, h, false); cam.cam.aspect = w / h; if (!G.running && w > h && w > 800) cam.cam.setViewOffset(w, h, -w * .2, 0, w, h); else cam.cam.clearViewOffset(); pipe.resize(w * dpr, h * dpr); pipe.first = true; };
   if (touch) { pipe.samples = 2; pipe.scale = .8; } addEventListener('resize', size); size();
@@ -77,13 +92,16 @@ async function boot() {
     U.uTime.value += dt; const inp = override || (G.running ? input.read(dt, bike.airTime > .15) : still); if (input.lookPad) cam.drag(...input.lookPad);
     const f = bike.update(dt, inp); bike.braking = inp.brake > .1 && G.running; const a = bike.prev, b = bike;
     pos.set(a.p[0] + (b.p[0] - a.p[0]) * f - origin.x, a.p[1] + (b.p[1] - a.p[1]) * f, a.p[2] + (b.p[2] - a.p[2]) * f - origin.z); quat.copy(q0.set(...a.q)).slerp(new THREE.Quaternion(...b.q), f);
-    for (const e of bike.events) { if (e.type === 'land') { sand.burst(e, bike, origin); if (e.into > 2.5) tracks.crater(e.p[0], e.p[2], e.into); cam.kick(e.into); if (e.airTime > 1.2 && G.running) hud.jump(e); } else if (e.type === 'hit') { sand.burst({ ...e, into: e.into * .6 }, bike, origin); cam.kick(e.into); } else if (e.type === 'righted') hud.note('Gyros righted the bike'); } bike.events.length = 0;
+    for (const e of bike.events) { if (e.type === 'land') { if (e.into > 2) strike('land', e.into, e.p); sand.burst(e, bike, origin); if (e.into > 2.5) tracks.crater(e.p[0], e.p[2], e.into); cam.kick(e.into); if (e.airTime > 1.2 && G.running) hud.jump(e); } else if (e.type === 'hit') { if (e.into > 2.5) strike(e.rock > .4 ? 'hull' : 'land', e.into, e.p, { gain: e.rock > .4 ? 1 : .6 }); G.dusty -= dt; if (bike.p[1] - ground(bike.p[0], bike.p[2]) < 2 && G.dusty < 0) { G.dusty = .25; const k = (crash.on ? .22 : .6) * (1 - .8 * e.rock); if (e.into * k > 1.2) sand.burst({ ...e, into: e.into * k }, bike, origin); } cam.kick(e.into); } else if (e.type === 'crash') { crash.start(e, model.pose(origin)); sound.strike('crash', 30); cam.kick(30); hud.note(touch ? 'Thrown off. Tap Reset to get back on' : 'Thrown off. Press R to get back on', 4); } else if (e.type === 'bump') { strike(e.kind, e.into, e.p, { size: e.size }); if (e.felt > 3) strike('hull', e.felt * 1.4, e.p, { gain: .6 }); cam.kick(e.felt * 1.5); sand.puff(e.p, e.into, .5, bike.v, origin); } else if (e.type === 'righted') hud.note('Gyros righted the bike'); } bike.events.length = 0;
+    for (const e of debris.events) { strike(e.kind, e.into, e.p, { size: e.size, gain: .8 }); sand.puff(e.p, e.into, e.kind === 'rock' ? .3 + Math.cbrt(e.m) * .05 : .5, [0, 0, 0], origin); } debris.events.length = 0;
+    crash.update(dt); for (const e of crash.doll.hits) if (crash.on && e.into > 3.5) strike('body', e.into, e.p); for (const e of crash.doll.hits) if (crash.on && e.into > 4 && Math.random() < .12) sand.puff(e.p, e.into, .3, [0, 0, 0], origin); crash.doll.hits.length = 0; veil.style.opacity = crash.fade; const D = crash.on && crash.doll, thrown = D ? D.p[0].map((c, i) => (c - D.o[0][i]) * 120) : null;
     if (!G.running && !G.auto) { cam.look.x = -.95 + Math.sin(U.uTime.value * .07) * .5; cam.look.y = .02; cam.look.idle = 0; } // slow drift behind the menu
-    tracks.ride(bike); U.uWash.value.x += (Math.min(1, bike.load / 3335 * .6 + bike.speed / 60) * Math.max(0, 1 - bike.clearance / 7) - U.uWash.value.x) * Math.min(1, dt * 8);
-    sand.update(dt, bike, origin); model.update(dt, bike, U.uTime.value, pos, quat); air(dt); cam.update(dt, bike, pos, quat, origin);
-    const ox = origin.x, oz = origin.z; rebase(); if (ox !== origin.x || oz !== origin.z) { const dx = origin.x - ox, dz = origin.z - oz; for (const v of [pos, cam.cam.position, model.group.position, model.scarf.mesh.position]) { v.x -= dx; v.z -= dz; } cam.cam.updateMatrixWorld(true); model.group.updateMatrixWorld(true); }
+    if (!crash.on) tracks.ride(bike); else tracks.last = null; U.uWash.value.x += (Math.min(1, bike.load / 3335 * .6 + bike.speed / 60) * Math.max(0, 1 - bike.clearance / 7) - U.uWash.value.x) * Math.min(1, dt * 8);
+    sand.update(dt, bike, origin); model.update(dt, bike, U.uTime.value, pos, quat, D && D.p, origin, thrown || bike.v); air(dt); cam.update(dt, bike, pos, quat, origin, D ? new THREE.Vector3(D.p[0][0] - origin.x, D.p[0][1] - .3, D.p[0][2] - origin.z) : null, thrown);
+    const ox = origin.x, oz = origin.z; rebase(); if (ox !== origin.x || oz !== origin.z) { const dx = origin.x - ox, dz = origin.z - oz; for (const v of [pos, cam.cam.position]) { v.x -= dx; v.z -= dz; } if (cam.at) { cam.at.x -= dx; cam.at.z -= dz; } model.shift(dx, dz); cam.cam.updateMatrixWorld(true); }
     model.scarf.mesh.updateMatrixWorld(true); U.uBike.value.set(pos.x, pos.y, pos.z, Math.max(0, bike.clearance)); U.uBikeSun.value += (sunVisible(bike.p) - U.uBikeSun.value) * Math.min(1, dt * 9);
-    places.update(dt, cam.p[0], cam.p[2], origin);
+    listen(dt); places.update(dt, cam.p[0], cam.p[2], origin);
+    loose.update(dt, cam.p[0], cam.p[2], origin);
     scatter.update(cam.p[0], cam.p[2], origin, G.ready ? 1.5 : 40);
     const L = .9; terrain.update(cam.p[0], cam.p[2], bike.speed > 25 ? { x: cam.p[0] + bike.v[0] * L, z: cam.p[2] + bike.v[2] * L } : null, origin); U.uLod.value.set(cam.p[0] - origin.x, cam.p[2] - origin.z);
   };
@@ -94,13 +112,13 @@ async function boot() {
     const m = model.group.matrixWorld, f = pipe.fx; jetPts.forEach((j, i) => { const x = i ? .55 : -.55; j[0].set(x, .06, 1.6).applyMatrix4(m); j[1].set(x, .06, 3.2 + bike.power).applyMatrix4(m); });
     f.jets = jetPts; f.power = .22 + bike.power * .6 + (bike.boosting ? .6 : 0); f.heat = Math.max(0, Math.min(1, U.uSunTrue.value.y * 3)) * (1 - weather.inside); f.still = stillness * stillness * (3 - 2 * stillness); f.focus = cam.cam.position.distanceTo(pos);
   };
-  G.draw = (dt) => { lens(dt); tracks.ox = origin.x; tracks.oz = origin.z; tracks.flush(bike.p[0], bike.p[2], dt); dust.flush(); sky.update(cam.cam); pipe.shadowPass(pos, [model.group, model.scarf.mesh]); pipe.worldShadowPass(cam.cam, scatter.shadowScene); pipe.render(scene, cam.cam, dust, dt); G.frames++; };
+  G.draw = (dt) => { lens(dt); tracks.ox = origin.x; tracks.oz = origin.z; tracks.flush(bike.p[0], bike.p[2], dt); dust.flush(); sky.update(cam.cam); pipe.shadowPass(pos, crash.on ? [model.group] : [model.group, model.rider.mesh, model.scarf.mesh]); pipe.worldShadowPass(cam.cam, scatter.shadowScene); pipe.render(scene, cam.cam, dust, dt); G.frames++; };
 
   // Resolution follows the frame time so the ride stays smooth on slower GPUs.
   let slow = 0, fast = 0; const adapt = (ms) => { if (G.auto || pipe.fx.still > 0) return; if (ms > 21) { slow++; fast = 0; } else if (ms < 12.5) { fast++; slow = Math.max(0, slow - 1); } else { slow = Math.max(0, slow - 1); fast = 0; } if (slow > 45 && pipe.scale > .5) { pipe.scale = Math.max(.5, pipe.scale - .1); if (pipe.scale < .75) pipe.samples = 2; slow = 0; size(); } else if (fast > 400 && pipe.scale < 1) { pipe.scale = Math.min(1, pipe.scale + .1); fast = 0; size(); } };
   let last = performance.now(), drawn = 0; const loop = (now) => {
     requestAnimationFrame(loop); if (G.auto) return; const raw = now - last; last = now; const dt = Math.min(.05, raw / 1000);
-    if (!G.ready) { terrain.update(cam.p[0], cam.p[2], null, origin); const want = terrain.waiting + terrain.arrived.length, got = terrain.tiles.size; hud.progress(.3 + .7 * got / Math.max(1, got + want)); if (terrain.tiles.size > 60 && terrain.loaded) { G.ready = true; terrain.loading(false); hud.ready(G.restored); } else if (now - drawn < 450) return; }
+    if (!G.ready) { terrain.update(cam.p[0], cam.p[2], null, origin); const want = terrain.waiting + terrain.arrived.length, got = terrain.tiles.size; hud.progress(.3 + .7 * got / Math.max(1, got + want)); if (terrain.tiles.size > 60 && terrain.loaded && places.ready) { G.ready = true; G.readyAt = Math.round(performance.now()); terrain.loading(false); hud.ready(G.restored); } else if (now - drawn < 450) return; }
     if (G.paused) return; G.tick(dt); G.draw(dt); drawn = now; hud.update(dt, bike, input.trim); if (G.running) journal.update(dt, bike.p[0], bike.p[2], cam.yaw + cam.look.x, weather); if (G.ready && raw < 250) adapt(raw);
   };
   renderer.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); hud.fail('The graphics driver reset. Reload the page to ride again.'); });

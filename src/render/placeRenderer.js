@@ -1,7 +1,7 @@
 // Shows the places near the view, seats them on the ground, and keeps the cave and outpost lights current.
 import * as THREE from '../../vendor/three.module.min.js';
 import { U, COMMON } from './common.js';
-import { placeModel } from './placeModels.js';
+import { placeModel, preparePlaces } from './placeModels.js';
 import { placesNear, groundAt, KINDS } from '../world/places.js';
 import { skyline } from '../world/scatter.js';
 
@@ -42,7 +42,7 @@ const material = (tex) => new THREE.ShaderMaterial({
 
 const RANGE = 7000, UP = new THREE.Vector3(0, 1, 0);
 export class PlaceRenderer {
-  constructor(scene, shadowScene, tex) { this.scene = scene; this.shadows = shadowScene; this.tex = tex; this.flat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, colorWrite: false }); this.live = new Map(); this.near = []; this.t = 9; for (const k of KINDS) placeModel(k); }
+  constructor(scene, shadowScene, tex) { this.scene = scene; this.shadows = shadowScene; this.tex = tex; this.flat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, colorWrite: false }); this.live = new Map(); this.near = []; this.t = 9; this.ready = false; preparePlaces(KINDS).then(() => (this.ready = true)); }
   add(p) {
     const { geometry: g, seats, id } = placeModel(p.kind); let geo = g; // independent parts follow the ground under them
     if (seats.length > 1) { const dy = seats.map((s) => (s ? groundAt(p, ...s) : 0)), a = g.attributes.position.array.slice(); for (let i = 0; i < id.length; i++) a[i * 3 + 1] += dy[id[i]]; geo = new THREE.BufferGeometry(); for (const n in g.attributes) geo.setAttribute(n, g.attributes[n]); geo.setIndex(g.index); geo.setAttribute('position', new THREE.BufferAttribute(a, 3)); }
@@ -51,6 +51,7 @@ export class PlaceRenderer {
   }
   /** x, z: view position in the world. */
   update(dt, x, z, origin) {
+    if (!this.ready) return;
     if ((this.t += dt) > .5) { this.t = 0; this.near = placesNear(x, z, RANGE); const keep = new Set(this.near.map(({ p }) => p.id)); for (const [k, l] of this.live) if (!keep.has(k) && Math.hypot(l.p.x - x, l.p.z - z) > RANGE + 400) { this.scene.remove(l.mesh); this.shadows.remove(l.cast); l.mesh.material.dispose(); if (l.own) l.mesh.geometry.dispose(); this.live.delete(k); } const next = this.near.find(({ p }) => !this.live.has(p.id)); if (next) { this.live.set(next.p.id, this.add(next.p)); if (this.near.some(({ p }) => !this.live.has(p.id))) this.t = .45; } }
     for (const { p, mesh, cast } of this.live.values()) { mesh.position.set(p.x - origin.x, p.y, p.z - origin.z); mesh.updateMatrixWorld(true); cast.position.copy(mesh.position); cast.updateMatrixWorld(true); cast.visible = Math.hypot(p.x - x, p.z - z) < 260; }
     let cave = null, post = null, cd = 900, pd = 900; for (const { p } of this.live.values()) { const d = Math.hypot(p.x - x, p.z - z); if (p.kind === 'cave' && d < cd) { cd = d; cave = p; } if (p.kind === 'outpost' && d < pd) { pd = d; post = p; } }

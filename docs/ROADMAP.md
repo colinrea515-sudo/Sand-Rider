@@ -28,7 +28,14 @@ Not possible in WebGL at playable speed: fully ray-traced global illumination. B
 
 Limits: caves are rock tunnels standing on the surface, because the ground is a height map. Outposts have no people and cannot be entered.
 
-## Stage 4: polish
-- [ ] Sound: turbines, wind, sand, impacts
-- [ ] Movable debris, rider reactions, proper crashes
-- [ ] Tuning from real play, performance passes on real GPUs
+## Stage 4: polish. Built, awaiting tuning from real play
+- [x] Sound, all synthesised: turbines that spool, boost, hover hum, wind, sand, storm, echo in caves, landings and impacts by material. Mute, and silence when paused
+- [x] Loose rocks up to 1.25 m, crates and barrels, with mass; momentum is shared with the bike. Larger boulders are fixed
+- [x] Crashes: a hard enough blow throws the rider, who falls as a jointed body while the bike tumbles. Reset, or a few seconds' wait, puts them back on
+- [x] Rider reactions: the body is thrown about by the bike's motion while hands and feet stay put
+- [x] Camera pulls in instead of passing through walls and rock
+- [x] Place models are built in a worker, so they no longer hold up loading
+- [ ] Tuning from real play: sound balance by ear, crash threshold (`tough` in `SPEC`), handling, gamepad
+- [ ] Frame rate on real GPUs. Development had software rendering only
+
+Limits: moved things return to their places once you are over about 1.2 km away. The bike does not show damage.

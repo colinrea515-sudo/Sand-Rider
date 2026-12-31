@@ -3,6 +3,7 @@
 import * as THREE from '../../vendor/three.module.min.js';
 import { loft, sweep, pipe, lathe, block, at, Assembly } from './meshkit.js';
 import { objectMaterial } from '../render/objectMaterial.js';
+import { RiderBody } from './rider.js';
 import { U, COMMON } from '../render/common.js';
 
 const TEAL = { c: [.055, .195, .205], r: .40, m: .1, k: 1 }, BONE = { c: [.60, .53, .43], r: .5, m: .05, k: 1 }, RUST = { c: [.42, .095, .035], r: .5, m: .05, k: 1 };
@@ -125,17 +126,23 @@ function jets() {
 export class SpeederModel {
   constructor(tex) {
     this.glow = { value: new THREE.Vector4(3, 1, 6, 1) }; const mat = objectMaterial(tex, this.glow, { side: THREE.DoubleSide });
-    this.group = new THREE.Group(); this.body = new THREE.Mesh(bike(), mat); this.rider = new THREE.Mesh(rider(), mat); this.rider.position.set(0, 0, 0);
-    this.group.add(this.body, this.rider); this.scarf = new Scarf(objectMaterial(tex, this.glow, { side: THREE.DoubleSide }));
+    this.group = new THREE.Group(); this.body = new THREE.Mesh(bike(), mat); this.rider = new RiderBody(rider(), objectMaterial(tex, this.glow, { side: THREE.DoubleSide, defines: { SKIN: 1 } })); this.riderCast = new THREE.Mesh(this.rider.geometry, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, colorWrite: false })); this.riderCast.matrixAutoUpdate = false; this.riderCast.frustumCulled = false; this.riderCast.visible = false;
+    this.group.add(this.body); this.scarf = new Scarf(objectMaterial(tex, this.glow, { side: THREE.DoubleSide }));
     this.jetMat = jets(); this.jets = [-.55, .55].map((x) => { const m = new THREE.Mesh(this.jetMat.userData.g, this.jetMat); m.position.set(x, .06, 1.5); m.frustumCulled = false; m.layers.set(1); this.group.add(m); return m; /* layer 1: seen by the camera, not by the shadow pass */ });
-    this.lean = 0; this.tuck = 0; this.triangles = (this.body.geometry.index.count + this.rider.geometry.index.count) / 3;
+    this.triangles = (this.body.geometry.index.count + this.rider.geometry.index.count) / 3;
   }
-  update(dt, s, t, pos, quat) {
+  update(dt, s, t, pos, quat, fallen = null, origin = null, vel = s.v) {
     this.group.position.copy(pos); this.group.quaternion.copy(quat); this.group.updateMatrixWorld(true);
-    // The rider shifts weight: into turns, down at speed, up over the pegs in flight.
-    const k = 1 - Math.exp(-dt * 7); this.lean += (s.steer * -.16 - this.lean) * k; this.tuck += ((s.airTime > .3 ? .05 : 0) - Math.min(.03, s.speed * .0003) - this.tuck) * k; this.rider.rotation.z = this.lean * .5; this.rider.position.y = this.tuck;
+    const k = 1 - Math.exp(-dt * 7), rm = this.rider.mesh.matrixWorld, up = new THREE.Vector3(), right = new THREE.Vector3(), back = new THREE.Vector3(); let neck, T;
+    if (fallen) { // off the bike: joints come from the ragdoll, in the world
+      const j = fallen.map((p) => new THREE.Vector3(p[0] - origin.x, p[1], p[2] - origin.z)); T = this.rider.skin(j, j[0]); rm.makeTranslation(j[0]); neck = j[1]; this.riderCast.matrixWorld.copy(rm); this.rider.last = null;
+    } else { this.rider.ride(dt, s); T = this.rider.skin(); rm.copy(this.group.matrixWorld); neck = this.rider.joints[1].clone().applyMatrix4(rm); T.premultiply(rm); }
+    this.riderCast.visible = !!fallen; T.extractBasis(right, up, back); neck.addScaledVector(up, .025).addScaledVector(back, .09);
     const b = s.boosting ? 1 : 0, u = this.jetMat.uniforms; u.uBoost.value += (b - u.uBoost.value) * k * 1.4; u.uPower.value = s.power;
     this.glow.value.set(1.6 + Math.min(3, s.load / 3335) * 2.2, .25 + s.power * 2.2 + u.uBoost.value * 7, 9, s.braking ? 9 : 1.6);
-    const e = this.group.matrixWorld.elements; this.scarf.update(dt, new THREE.Vector3(0, .955, .06).applyMatrix4(this.group.matrixWorld), new THREE.Vector3(e[0], e[1], e[2]), new THREE.Vector3(e[8], e[9], e[10]), s.v, t);
+    if (s.crashed) this.glow.value.set(.1, .15, 4, 1.6); this.scarf.update(dt, neck, right, back, vel, t);
   }
+  /** The rider's joints in world space. */
+  pose(origin) { return this.rider.joints.map((j) => { const v = j.clone().applyMatrix4(this.group.matrixWorld); return [v.x + origin.x, v.y, v.z + origin.z]; }); }
+  shift(dx, dz) { this.group.position.x -= dx; this.group.position.z -= dz; this.group.updateMatrixWorld(true); this.scarf.mesh.position.x -= dx; this.scarf.mesh.position.z -= dz; for (const m of [this.rider.mesh, this.riderCast]) { m.matrixWorld.elements[12] -= dx; m.matrixWorld.elements[14] -= dz; } }
 }

@@ -56,6 +56,8 @@ export class SandEmitter {
     if (s.load > 300 && sp > 14) { this.grain += dt * Math.min(170, sp * 1.7); const n = Math.floor(this.grain); this.grain -= n; for (let k = 0; k < n; k++) { const q = Math.random() < .5 ? -1 : 1, f = Math.random(), x = was[0] + (now[0] - was[0]) * f + s.right[0] * q * .6 + s.back[0] * 1.1, z = was[2] + (now[2] - was[2]) * f + s.right[2] * q * .6 + s.back[2] * 1.1; this.d.spawn(x - origin.x, this.height(x, z) + .05, z - origin.z, v[0] * .4 + s.right[0] * q * Math.random() * 5 + R(), 1.2 + Math.random() * (1.5 + sp * .045), v[2] * .4 + s.right[2] * q * Math.random() * 5 + R(), .5 + Math.random() * .6, .007 + Math.random() * .008, .009, .8, true); } }
     this.last = [...now];
   }
+  /** Something loose striking the ground. */
+  puff(p, into, size, v, origin) { const f = Math.min(1, into / 14), n = Math.round(3 + f * 16 * Math.min(1.5, size * 1.6)), y = this.height(p[0], p[2]); if (p[1] - y > size * 2.5) return; for (let k = 0; k < n; k++) { const a = Math.random() * 6.283, u = .6 + Math.random() * 4 * f; this.d.spawn(p[0] + Math.cos(a) * size * .7 - origin.x, y + .06, p[2] + Math.sin(a) * size * .7 - origin.z, Math.cos(a) * u + v[0] * .25, .5 + Math.random() * 3 * f, Math.sin(a) * u + v[2] * .25, .8 + Math.random() * 1.2, .15 + size * .3, (.6 + size * 2 * f + .5) * (.6 + Math.random() * .7), .14 + f * .25); } }
   /** A landing throws sand out in a crown, carried forward by the bike's momentum. */
   burst(e, s, origin) {
     const f = Math.min(1, e.into / 28), n = Math.round(14 + f * 150), [x, y, z] = e.p;

@@ -68,11 +68,12 @@ function plantMaterial(depth) {
 
 export class ScatterRenderer {
   constructor(scene, tex, { scale = 1 } = {}) {
-    this.anchor = { x: 0, z: 0 }; this.cells = new Map(); this.shadowScene = new THREE.Scene(); this.shadowScene.matrixWorldAutoUpdate = false; this.group = new THREE.Group(); scene.add(this.group); this.key = ''; this.queue = [];
+    this.anchor = { x: 0, z: 0 }; this.cells = new Map(); this.shadowScene = new THREE.Scene(); this.shadowScene.matrixWorldAutoUpdate = false; this.group = new THREE.Group(); scene.add(this.group); this.key = ''; this.queue = []; this.slots = new Map(); this.hidden = new Set();
     this.range = { big: 1300 * scale, small: 210 * scale, near: 170 * scale };
     const rock = rockMaterial(tex), rockD = rockMaterial(tex, true), pl = plantMaterial(), plD = plantMaterial(true), S = [11, 12, 13];
     const set = (g, m, d, max, range) => { const ig = new THREE.InstancedBufferGeometry(); for (const n in g.attributes) ig.setAttribute(n, g.attributes[n]); const a = ['iA', 'iB', 'iC'].map((n) => { const t = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4); t.setUsage(THREE.DynamicDrawUsage); ig.setAttribute(n, t); return t; }); ig.instanceCount = 0; const mk = (mat, s) => { const o = new THREE.Mesh(ig, mat); o.frustumCulled = false; o.matrixAutoUpdate = false; s.add(o); return o; }; return { g: ig, a, max, range, n: 0, mesh: mk(m, this.group), cast: d && mk(d, this.shadowScene) }; };
     this.sets = { near: S.map((s) => set(rockGeometry(s, 9), rock, rockD, 260, this.range.big)), far: S.map((s) => set(rockGeometry(s, 3), rock, null, 2600, this.range.big)), stone: S.map((s) => set(rockGeometry(s, 2), rock, rockD, 1600, this.range.small)), 2: [set(grass(), pl, plD, 900, this.range.small)], 3: [set(thorn(), pl, plD, 260, this.range.small * 1.0)], 4: [set(comb(), pl, plD, 260, this.range.small)] };
+    this.moved = S.map((s) => set(rockGeometry(s, 6), rock, rockD, 220, 1300));
   }
   cell(big, ix, iz, make) { const k = (big ? 'b' : 's') + ix + ',' + iz; let c = this.cells.get(k); if (!c && make) { c = { list: big ? boulders(ix, iz) : litter(ix, iz), used: 0 }; const size = big ? BIG : SMALL; let s = null; if (c.list.length && !big) { const o = c.list[0]; s = skyline(o.x, o.y + .3, o.z); } for (const o of c.list) o.sky = s || skyline(o.x, o.y + o.size * .5, o.z); this.cells.set(k, c); } if (c) c.used = this.stamp; return c; }
   /** budget: milliseconds this frame may spend creating new cells. */
@@ -84,11 +85,19 @@ export class ScatterRenderer {
     if (this.cells.size > 3500) for (const [k, c] of this.cells) if (c.used < this.stamp) this.cells.delete(k);
   }
   fill(px, pz, origin) {
-    for (const k in this.sets) for (const s of this.sets[k]) s.n = 0;
+    for (const k in this.sets) for (const s of this.sets[k]) s.n = 0; this.slots.clear();
     for (const [big, ix, iz] of this.live) { const c = this.cell(big, ix, iz, false); if (!c) continue; for (const o of c.list) {
-      const d = Math.hypot(o.x - px, o.z - pz), v = (o.seed * 97 | 0) % 3; let s = o.kind === 0 ? (d < this.range.near ? this.sets.near[v] : this.sets.far[v]) : o.kind === 1 ? this.sets.stone[v] : this.sets[o.kind][0]; if (s.n >= s.max) { if (s === this.sets.near[v]) s = this.sets.far[v]; if (s.n >= s.max) continue; }
-      const range = o.kind === 0 ? Math.min(s.range, 260 + o.size * 700) : o.kind === 1 ? Math.min(s.range, 40 + o.size * 520) : s.range; if (d > range + 16) continue; const i = s.n++ * 4;
+      if (o.kind < 2 && this.hidden.has(o.id)) continue; const d = Math.hypot(o.x - px, o.z - pz), v = (o.seed * 97 | 0) % 3; let s = o.kind === 0 ? (d < this.range.near ? this.sets.near[v] : this.sets.far[v]) : o.kind === 1 ? this.sets.stone[v] : this.sets[o.kind][0]; if (s.n >= s.max) { if (s === this.sets.near[v]) s = this.sets.far[v]; if (s.n >= s.max) continue; }
+      const range = o.kind === 0 ? Math.min(s.range, 260 + o.size * 700) : o.kind === 1 ? Math.min(s.range, 40 + o.size * 520) : s.range; if (d > range + 16) continue; const i = s.n++ * 4; if (o.kind < 2 && d < 90) this.slots.set(o.id, [s, i, o]);
       s.a[0].array.set([o.x - origin.x, o.y, o.z - origin.z, o.size], i); s.a[1].array.set([o.yaw, o.seed, o.sky[0], o.sky[1]], i); s.a[2].array.set([o.n[0], o.n[1], o.n[2] + 1e-5, range], i); } }
     this.count = 0; for (const k in this.sets) for (const s of this.sets[k]) { s.g.instanceCount = s.n; this.count += s.n; s.mesh.visible = s.n > 0; if (s.cast) s.cast.visible = s.n > 0; for (const a of s.a) { a.clearUpdateRanges(); a.addUpdateRange(0, s.n * 4); a.needsUpdate = true; } }
+  }
+  /** A stone has been knocked loose: stop drawing it where the world put it. */
+  hide(id) { this.hidden.add(id); const e = this.slots.get(id); if (!e) return; const [s, i] = e; for (const t of [s.a[0]]) { t.array[i + 3] = 0; t.needsUpdate = true; } }
+  /** Draw every rock that has been moved, at its body's position. Returns how many. */
+  loose(bodies, origin, turn) {
+    for (const s of this.moved) s.n = 0; let total = 0; if (this.hidden.size) { for (const id of this.hidden) if (!bodies.has(id)) { this.hidden.delete(id); this.dirty = true; } // forgotten far away: it is back in place on return
+      for (const b of bodies.values()) { if (!b.shown) continue; const o = this.slots.get(b.id)?.[2] || b.look, src = b.look ||= o || { seed: .37, sky: [-.2, -.2] }, s = this.moved[(src.seed * 97 | 0) % 3]; if (s.n >= s.max) continue; const i = s.n++ * 4, [n, yaw] = turn(b.q); total++; s.a[0].array.set([b.p[0] - origin.x, b.p[1], b.p[2] - origin.z, b.size], i); s.a[1].array.set([yaw, src.seed, src.sky[0], src.sky[1]], i); s.a[2].array.set([n[0], n[1], n[2] + 1e-5, 1300], i); } }
+    for (const s of this.moved) { s.g.instanceCount = s.n; s.mesh.visible = s.cast.visible = s.n > 0; if (s.n) for (const a of s.a) { a.clearUpdateRanges(); a.addUpdateRange(0, s.n * 4); a.needsUpdate = true; } } return total;
   }
 }

@@ -19,9 +19,13 @@ export const SPEC = {
   maxPadG: 13,                     // repulsor saturation, in g
   grip: 1.7,                       // sideways force limit as a multiple of repulsor load
   bank: 0.60,                      // rad at full lock
+  tough: 15,                       // m/s straight into rock that the bike and rider can take
 };
 const PADS = [[-0.62, -0.2, -1.15], [0.62, -0.2, -1.15], [-0.62, -0.2, 1.05], [0.62, -0.2, 1.05]];
 const HULL = [[0, -0.12, -1.95], [0, 0, 1.75], [-0.85, -0.18, 0.8], [0.85, -0.18, 0.8], [-0.75, -0.2, -1.1], [0.75, -0.2, -1.1], [0, -0.42, 0], [0, 1.15, 0]];
+
+// The body as three rods, for loose things that could slip between the points above. [from, to, radius]
+const RODS = [[[0, -.12, -1.75], [0, 0, 1.5], .42], [[-.62, -.05, -1.2], [-.62, 0, 1.5], .30], [[.62, -.05, -1.2], [.62, 0, 1.5], .30]];
 
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -35,6 +39,7 @@ export class Speeder {
     this.normal = env.normal || ((x, z) => terrainNormal(x, z, [0, 1, 0]));
     this.rockAt = env.rockAt || ((x, z) => { terrainHeight(x, z); return terrainOut.rock; });
     this.solids = env.solids || (() => []); // boulders near a point: [{x, y, z, r}]
+    this.debris = env.debris || null; this.crashed = 0; // seconds since a crash, 0 when riding
     this.wind = [0, 0, 0]; // m/s; the air the bike moves through
     this.spec = { ...SPEC, ...env.spec };
     this.p = [0, 0, 0]; this.v = [0, 0, 0]; this.w = [0, 0, 0]; this.q = [0, 0, 0, 1];
@@ -54,7 +59,7 @@ export class Speeder {
     let f = [Math.sin(heading), 0, -Math.cos(heading)];
     const k = dot(f, n); f = unit([f[0] - n[0] * k, f[1] - n[1] * k, f[2] - n[2] * k]);
     this.setBasis(f, n); this.v = f.map((c) => c * speed); this.w = [0, 0, 0];
-    this.airTime = 0; this.jump = null; this.anchor = null; this.overturned = 0; this.grounded = true; this.impact = null;
+    this.airTime = 0; this.jump = null; this.anchor = null; this.crashed = 0; this.power = 0; this.boosting = false; this.overturned = 0; this.grounded = true; this.impact = null;
     this.prev = { p: [...this.p], q: [...this.q] };
   }
   setBasis(f, up) {
@@ -98,7 +103,7 @@ export class Speeder {
   }
 
   step(dt, inp) {
-    const S = this.spec, { v, w, p } = this, m = S.mass;
+    const S = this.spec, { v, w, p } = this, m = S.mass, dead = this.crashed > 0; if (dead) { this.crashed += dt; inp = DEAD; }
     const F = [0, -m * G, 0], T = [0, 0, 0]; // gravity: always on, whatever the bike is doing
     const apply = (r, f) => { F[0] += f[0]; F[1] += f[1]; F[2] += f[2]; const t = cross(r, f); T[0] += t[0]; T[1] += t[1]; T[2] += t[2]; };
     const vf = dot(v, this.fwd), vr = dot(v, this.right), vu = dot(v, this.up), speed = this.speed;
@@ -116,7 +121,7 @@ export class Speeder {
       const r = this.toWorld(PADS[i]), x = p[0] + r[0], y = p[1] + r[1], z = p[2] + r[2];
       const n = this.normal(x, z), c = y - this.height(x, z), align = dot(this.up, n);
       let f = 0, gap = 9;
-      if (align > 0.25) {
+      if (align > 0.25 && !dead) {
         gap = Math.max(0, (c * n[1]) / align);
         const target = this.hoverH - Math.sign(PADS[i][0]) * Math.tan(bank) * 0.62;
         const pv = cross(w, r), closing = -((v[0] + pv[0]) * n[0] + (v[1] + pv[1]) * n[1] + (v[2] + pv[2]) * n[2]) / align;
@@ -170,7 +175,7 @@ export class Speeder {
       tb[1] += I[1] * clamp((-this.steer * rate - wb[1]) * 9, -16, 16) * held;
     }
     const free = 1 - held;
-    if (free > 0.02) {
+    if (free > 0.02 && !dead) {
       const u = [-inp.pitch * 1.9, -this.steer * 1.0, -inp.roll * 3.0 - this.steer * 0.5];
       const manual = Math.max(Math.abs(inp.pitch), Math.abs(inp.roll));
       let a = [0, 0, 0];
@@ -201,7 +206,7 @@ export class Speeder {
     const al = [(dot(T, this.right) - gy[0]) / I[0], (dot(T, this.up) - gy[1]) / I[1], (dot(T, this.back) - gy[2]) / I[2]];
     for (let i = 0; i < 3; i++) w[i] += (this.right[i] * al[0] + this.up[i] * al[1] + this.back[i] * al[2]) * dt;
     const before = [...v];
-    const hit = this.collide(dt);
+    const hit = this.collide(dt); if (this.debris) { this.debris.wash(p[0], p[2], this.clearance, load, dt); this.debris.step(dt); }
     for (let i = 0; i < 3; i++) p[i] += v[i] * dt;
     const [qx, qy, qz, qw] = this.q, hx = w[0] * dt * 0.5, hy = w[1] * dt * 0.5, hz = w[2] * dt * 0.5;
     const nq = [qx + hx * qw + hy * qz - hz * qy, qy + hy * qw + hz * qx - hx * qz, qz + hz * qw + hx * qy - hy * qx, qw - hx * qx - hy * qy - hz * qz];
@@ -221,15 +226,16 @@ export class Speeder {
       this.events.push({ type: 'land', into, airTime: this.airTime, top: j.top, rise: j.rise, distance: Math.hypot(p[0] - j.x, p[2] - j.z), speed, n, p: [...p] });
       this.airTime = 0;
     }
-    if (hit > 1.5) this.events.push({ type: 'hit', into: hit, p: [...p] });
+    if (hit > 1.5) this.events.push({ type: 'hit', into: hit, rock: this.hitRock, p: [...p] });
+    if (!dead && this.shock > S.tough) { this.crashed = dt; this.events.push({ type: 'crash', into: this.shock, rock: this.shockRock, up: this.up[1], p: [...p], v: before, w: [...w] }); }
     this.grounded = touching;
-    this.overturned = this.up[1] < 0.25 && speed < 6 && this.clearance < 2.5 ? this.overturned + dt : 0;
+    this.overturned = !dead && this.up[1] < 0.25 && speed < 6 && this.clearance < 2.5 ? this.overturned + dt : 0;
     if (this.overturned > 1.6) { const e = Math.atan2(this.fwd[0], -this.fwd[2]); this.place(p[0], p[2], e); this.events.push({ type: 'righted' }); }
   }
 
   /** Hull contact: sequential impulses with friction. Sand is dead and grabby, rock is hard. */
   collide(dt = 0) {
-    const S = this.spec, { v, w, p } = this, I = S.inertia; let worst = 0;
+    const S = this.spec, { v, w, p } = this, I = S.inertia; let worst = 0; this.shock = 0; this.hitRock = 0;
     const resolve = (r, n, depth, rock) => {
       const wr = cross(w, r), u = [v[0] + wr[0], v[1] + wr[1], v[2] + wr[2]], vn = dot(u, n);
       const invMass = (d) => { const c = cross(r, d), a = dot(c, this.right), b = dot(c, this.up), e = dot(c, this.back); return 1 / S.mass + (a * a) / I[0] + (b * b) / I[1] + (e * e) / I[2]; };
@@ -242,7 +248,9 @@ export class Speeder {
         const jn = (-(1 + (vn < -2 ? 0.06 + 0.2 * rock : 0)) * vn) / invMass(n); push(n, jn);
         let t = [u[0] - n[0] * vn, u[1] - n[1] * vn, u[2] - n[2] * vn]; const tl = Math.hypot(...t);
         if (tl > 0.01) { t = t.map((c) => -c / tl); push(t, Math.min(tl / invMass(t), jn * (0.32 + 0.2 * rock))); }
-        worst = Math.max(worst, -vn);
+        if (-vn > worst) this.hitRock = rock; worst = Math.max(worst, -vn);
+        // Sand gives; rock does not. Coming down on the rider's head or the nose is worse than on the belly.
+        if (-vn > 9) this.shockRock = rock; this.shock = Math.max(this.shock, -vn * (0.36 + 0.64 * rock) * (dot(this.up, n) < 0.35 ? 1.25 : 1));
       }
       for (let i = 0; i < 3; i++) p[i] += n[i] * depth * 0.35;
       worst = Math.max(worst, 0.001);
@@ -260,7 +268,32 @@ export class Speeder {
         if (c) { resolve(r, c.n, f ? 0 : c.depth, 1); break; }
       }
     }
+    if (this.debris) for (const b of this.debris.around(p[0], p[2])) this.bump(b);
     const s = Math.hypot(...w); if (s > 9) for (let i = 0; i < 3; i++) w[i] *= 9 / s;
     return worst;
   }
+
+  /** Two-body collision with something loose: momentum is shared by mass. */
+  bump(b) {
+    const { p, v, w } = this, S = this.spec, I = S.inertia, reach = b.r + 3.6; if ((b.p[0] - p[0]) ** 2 + (b.p[1] - p[1]) ** 2 + (b.p[2] - p[2]) ** 2 > reach * reach) return;
+    // Walk through the step just taken: at top speed the bike covers over a metre in it, enough to pass a barrel's face.
+    const go = [v[0] - b.v[0], v[1] - b.v[1], v[2] - b.v[2]], n0 = Math.max(1, Math.ceil(Math.hypot(...go) * STEP / 0.2)); let best = null;
+    for (let k0 = n0 - 1; k0 >= 0 && !best; k0--) for (const [a, c, rad] of RODS) {
+      const back = (k0 / n0) * STEP, bx = b.p[0] - p[0] + go[0] * back, by = b.p[1] - p[1] + go[1] * back, bz = b.p[2] - p[2] + go[2] * back;
+      const A = this.toWorld(a), C = this.toWorld(c), d = [C[0] - A[0], C[1] - A[1], C[2] - A[2]], o = [bx - A[0], by - A[1], bz - A[2]], t = clamp(dot(o, d) / dot(d, d), 0, 1);
+      const r = [A[0] + d[0] * t, A[1] + d[1] * t, A[2] + d[2] * t], g = [r[0] - bx, r[1] - by, r[2] - bz], l = Math.hypot(...g), depth = b.r + rad - l;
+      if (depth > 0 && l > 1e-4 && (!best || depth > best.depth)) best = { n: g.map((k) => k / l), r, depth, rad };
+    }
+    if (!best) return; const { n, depth, rad } = best, r = best.r.map((k, i) => k - n[i] * rad), q = n.map((k) => k * b.r), D = this.debris;
+    const wr = cross(w, r), br = cross(b.w, q), u = [0, 1, 2].map((i) => v[i] + wr[i] - b.v[i] - br[i]), vn = dot(u, n), share = b.im / (b.im + 1 / S.mass);
+    if (vn < 0) {
+      if (vn < -0.3) D.wake(b);
+      const soft = (d) => { const c = cross(r, d), x = dot(c, this.right), y = dot(c, this.up), z = dot(c, this.back); return 1 / S.mass + (x * x) / I[0] + (y * y) / I[1] + (z * z) / I[2] + D.soft(b, q, d); };
+      const push = (d, j) => { for (let i = 0; i < 3; i++) v[i] += (d[i] * j) / S.mass; const c = cross(r, d), x = (dot(c, this.right) * j) / I[0], y = (dot(c, this.up) * j) / I[1], z = (dot(c, this.back) * j) / I[2]; for (let i = 0; i < 3; i++) w[i] += this.right[i] * x + this.up[i] * y + this.back[i] * z; D.push(b, q, d, -j); };
+      const jn = (-1.18 * vn) / soft(n); push(n, jn); const t = [0, 1, 2].map((i) => u[i] - n[i] * vn), tl = Math.hypot(...t); if (tl > 0.01) { const d = t.map((k) => -k / tl); push(d, Math.min(tl / soft(d), jn * 0.35)); }
+      const felt = jn / S.mass; this.shock = Math.max(this.shock, felt); if (-vn > 1) this.events.push({ type: 'bump', kind: b.kind, size: b.size, into: -vn, felt, p: [...b.p] });
+    }
+    for (let i = 0; i < 3; i++) { p[i] += n[i] * depth * 0.3 * (1 - share); b.p[i] -= n[i] * depth * 0.3 * share; }
+  }
 }
+const DEAD = idle();

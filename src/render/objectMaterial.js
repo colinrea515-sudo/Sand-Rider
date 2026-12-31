@@ -5,8 +5,19 @@ import { U, COMMON } from './common.js';
 export function objectMaterial(tex, glow, opts = {}) {
   return new THREE.ShaderMaterial({
     glslVersion: THREE.GLSL3, uniforms: { ...U, uRock: { value: tex.rock }, uGrain: { value: tex.grain }, uGlow: glow }, ...opts,
-    vertexShader: /* glsl */ `in vec3 color; in vec4 aMat; out vec3 vP, vN, vL, vLN, vC; out vec4 vM; out vec2 vT;
-      void main(){ vec4 p = modelMatrix * vec4(position, 1.); vP = p.xyz; vN = mat3(modelMatrix) * normal; vL = position; vLN = normal; vC = color; vM = aMat; vT = uv; gl_Position = projectionMatrix * viewMatrix * p; }`,
+    vertexShader: /* glsl */ `in vec3 color; in vec4 aMat;
+      #ifdef SKIN
+      in vec3 aRest, aRestN; // texture and dust stay fixed to the cloth while it bends
+      #endif
+      out vec3 vP, vN, vL, vLN, vC; out vec4 vM; out vec2 vT;
+      void main(){ vec4 p = modelMatrix * vec4(position, 1.); vP = p.xyz; vN = mat3(modelMatrix) * normal; vL = position; vLN = normal; vC = color; vM = aMat; vT = uv;
+      #ifdef SKIN
+      vL = aRest; vLN = aRestN;
+      #endif
+      #ifdef LOOSE
+      vN = normalize(vN); vL = position * .5; // unit shapes, scaled by their matrix
+      #endif
+      gl_Position = projectionMatrix * viewMatrix * p; }`,
     fragmentShader: /* glsl */ `precision highp float; in vec3 vP, vN, vL, vLN, vC; in vec4 vM; in vec2 vT; out vec4 o; ${COMMON}
       uniform mat4 modelMatrix;
       uniform sampler2D uRock, uGrain; uniform vec4 uGlow;

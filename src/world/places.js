@@ -68,3 +68,15 @@ export function placesNear(x, z, range) {
 export function placeSolids(x, z) { const cx = Math.floor(x / CELL), cz = Math.floor(z / CELL), o = []; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const p = placeIn(cx + i, cz + j); if (p && Math.hypot(p.x - x, p.z - z) < p.radius + 20) o.push(...p.solids); } return o; }
 /** 0 outside, 1 deep inside a cave. */
 export function caveDepth(p, x, z) { if (!p || p.kind !== 'cave') return 0; const c = Math.cos(p.yaw), s = Math.sin(p.yaw), dx = x - p.x, dz = z - p.z, lx = dx * c - dz * s, lz = dx * s + dz * c, t = lz / lay.cave.half; if (Math.abs(t) > 1.05 || Math.abs(lx - caveAxis(t)) > lay.cave.w + 1) return 0; return Math.min(1, (1.05 - Math.abs(t)) * 3); }
+
+/** Cargo lying around a place: crates and barrels that can be knocked about. */
+const cargo = {
+  outpost: [['crate', 7.6, 22.5], ['crate', 9.3, 23.4], ['crate', 8.2, 25.3], ['barrel', -8.5, 22], ['barrel', -9.7, 22.8], ['barrel', -8.4, 23.6], ['barrel', 23.5, -3], ['crate', -24, 5], ['barrel', -25.4, 3.2]],
+  wreck: [['crate', -4, -28], ['crate', 3.5, -24], ['barrel', 1, -19.5], ['barrel', -17, -9], ['crate', -21, -15], ['barrel', 15, 3], ['crate', 19, 10], ['barrel', 21, 12.5], ['barrel', -14, 21], ['crate', 4, 15], ['barrel', -3.5, 27]],
+};
+export const PROP = { crate: .60, barrel: .42 };
+export function propsOf(p) {
+  return (p.props ??= (cargo[p.kind] || []).map(([kind, lx, lz], i) => { const c = Math.cos(p.yaw), s = Math.sin(p.yaw), x = p.x + lx * c + lz * s, z = p.z - lx * s + lz * c, a = (i * 2.4 + p.yaw) / 2, size = PROP[kind], down = kind === 'barrel' && i % 3 === 1, h = down ? size : size * (kind === 'crate' ? 1 : 1.5), q = [0, Math.sin(a), 0, Math.cos(a)];
+    return { id: `p${p.id}:${i}`, kind, size, x, y: height(x, z) + h - .04, z, q: down ? [Math.cos(a) * .7071, Math.sin(a) * .7071, -Math.sin(a) * .7071, Math.cos(a) * .7071] : q }; }));
+}
+export const propsNear = (x, z) => placesNear(x, z, 130).flatMap(({ p }) => propsOf(p));

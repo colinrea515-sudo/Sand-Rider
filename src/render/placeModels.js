@@ -104,3 +104,12 @@ export function placeModel(kind) {
   if (done[kind]) return done[kind]; const A = new Assembly(), seats = [null], ids = []; A.seat = null; const own = [], add = A.add.bind(A); A.add = (g, m) => { if (!g.userData.open) orient(g); let i = seats.findIndex((s) => s === A.seat || (s && A.seat && s[0] === A.seat[0] && s[1] === A.seat[1])); if (i < 0) i = seats.push(A.seat) - 1; ids.push([i, g.attributes.position.count]); own.push([g.attributes.position.count, g.userData.sky]); return add(g, m); };
   build[kind](A); const g = A.build(), id = new Uint8Array(g.attributes.position.count); let v = 0; for (const [i, n] of ids) { id.fill(i, v, v + n); v += n; } bakeSky(g, localSolids[kind], own); return (done[kind] = { geometry: g, seats, id });
 }
+
+/** Build every model in a worker. Resolves when all are ready; falls back to building here if workers are refused. */
+export function preparePlaces(kinds) {
+  return new Promise((ok) => {
+    let w, timer; const here = async () => { clearTimeout(timer); w?.terminate(); w = null; for (const k of kinds) { placeModel(k); await new Promise((r) => setTimeout(r)); } ok(); }; if (typeof Worker === 'undefined') return here();
+    try { w = new Worker(new URL('./placeWorker.js', import.meta.url), { type: 'module' }); } catch { return here(); } let failed = false; const fail = () => { if (!failed) { failed = true; here(); } }; timer = setTimeout(fail, 9000); w.onerror = fail;
+    w.onmessage = ({ data: d }) => { if (failed) return; const g = new THREE.BufferGeometry(); for (const n in d.attrs) g.setAttribute(n, new THREE.BufferAttribute(...d.attrs[n])); g.setIndex(new THREE.BufferAttribute(d.index, 1)); done[d.kind] = { geometry: g, seats: d.seats, id: d.id }; if (kinds.every((k) => done[k])) { clearTimeout(timer); ok(); } };
+  });
+}

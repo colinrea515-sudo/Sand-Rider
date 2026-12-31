@@ -34,3 +34,4 @@ h1{font:800 clamp(56px,11vw,148px)/.86 "Big Shoulders Display",Impact,sans-serif
 @media(pointer:coarse){#keys{display:none}}
 @media(max-height:560px){h1{font-size:56px}#keys{font-size:13px;gap:4px 24px}#keys dt{font-size:16px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+#veil { position: fixed; inset: 0; background: #0d0806; opacity: 0; pointer-events: none; }

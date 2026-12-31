@@ -1,1 +1,39 @@
-# Sand-Rider
+# The Long Erg
+
+Open-world hover-speeder game set on an endless procedural desert. Three.js (vendored) with a custom renderer, terrain streamer and rigid-body solver. No build step, no install.
+
+## Run
+
+    npm start        # then open http://localhost:8080
+    npm test         # physics and terrain tests
+    node tests/e2e.mjs   # plays the game in a browser (needs Playwright)
+
+It must be served over http; opening index.html from disk will not load the modules.
+
+## Controls
+
+W/S throttle and brake (S also reverses), A/D steer, Shift boost, arrows pitch and roll in the air, Q/E roll, Space cushions a landing, Z/X hover height, hold T to pass the time, C camera, mouse drag to look, R reset, H hide display, Esc pause. Gamepad and touch also work.
+
+## Where things live
+
+| Path | What it is |
+|---|---|
+| `index.html`, `style.css` | Page, menu, HUD |
+| `src/main.js` | Boot and frame loop |
+| `src/world/noise.js`, `terrain.js` | The planet: one height function used by both rendering and physics |
+| `src/world/chunkBuilder.js`, `terrainWorker.js` | Builds terrain tiles off the main thread |
+| `src/world/quadtree.js`, `terrainSystem.js` | Level of detail, streaming, pooling |
+| `src/world/scatter.js` | Where stones and plants grow; boulder collision lookup |
+| `src/world/places.js` | Where wrecks, ruins, stations, arches and caves stand, and their solid shapes |
+| `src/world/weather.js` | Clock, haze, sandstorm fronts, wind |
+| `src/physics/shapes.js` | Ball, rod and box collision |
+| `src/physics/speeder.js` | Six-degree-of-freedom bike. `SPEC` at the top is the tuning sheet |
+| `src/render/` | Atmosphere, sand and rock, bike material, dust, post-processing |
+| `src/render/scatterRenderer.js`, `tracks.js` | Rock and plant models, instancing; wakes in the sand |
+| `src/render/placeModels.js`, `placeRenderer.js` | Models of the places, their material and lights |
+| `src/render/stormSand.js` | Sand flying past in a storm |
+| `src/game/journal.js` | Compass, discoveries, region names |
+| `src/vehicle/` | Bike, rider and scarf models, built in code |
+| `src/game/` | Camera, input, HUD |
+| `assets/` | Textures baked by `tools/bake_textures.py` |
+| `docs/ROADMAP.md` | Stages, status, technical decisions |

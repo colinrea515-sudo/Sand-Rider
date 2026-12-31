@@ -1,0 +1,34 @@
+# Roadmap
+
+## Technical decisions
+
+- **Engine: Three.js on WebGL 2.** The project was empty. Unreal Engine 5 has a higher visual ceiling (Lumen, Nanite), but nothing built for it could be run or tested where this is being developed. In the browser every change can be run, measured and played from a link. The height function, physics and tuning are engine-independent and could be ported.
+- **One height function.** Tiles and physics sample the same maths, so the ground you see is the ground you hit, and tile loading can never affect collision.
+- **Real gravity.** 9.81 m/s2 is applied every step. Four repulsor pads act as damped springs that only push, and only near the ground. Past that the bike is ballistic.
+- **Endless world.** Positions are double precision; rendering uses a moving origin.
+- **Sun moves in one vertical plane.** Each vertex stores its skyline angle both ways along that plane, which gives soft dune shadows at any distance and time of day at almost no cost.
+
+## Stage 1: playable prototype. Done
+Speeder, hover, gravity, air control, landings, endless streamed terrain with LOD, cameras, keyboard/mouse/gamepad/touch.
+
+## Stage 2: visual realism. Done
+- [x] Sand and rock materials, atmosphere, haze, ambient and bounce light, dune shadows, bike shadow, dust, landing bursts, motion blur, bloom, bike and rider
+- [x] Boulders, gravel, dry grass, thorn scrub and windcombs, placed by terrain, with shadows. Boulders are solid
+- [x] Wakes and landing craters in the sand, slowly filled by wind. Plants bend in wind and repulsor wash
+- [x] Heat shimmer, light shafts, eye adaptation, depth of field when stopped (off on phones)
+
+Not possible in WebGL at playable speed: fully ray-traced global illumination. Bounce light is approximated from the baked sky and sunlit sand.
+
+## Stage 3: open world. Done
+- [x] Endless generation, dynamic loading
+- [x] Distinct regions: salt flats, canyons, stone forests, besides the dune sea and mountains
+- [x] Places to find: wrecks, ruins, outposts, arches, caves, all solid. Compass markers, names, a saved record of finds
+- [x] Day and night: moving sun, twilight, moonlight, stars, headlight, lit outposts. A day lasts 48 minutes
+- [x] Weather: changing haze, and sandstorms that cross the map as a front, push the bike, and can be outrun or sat out in a cave
+
+Limits: caves are rock tunnels standing on the surface, because the ground is a height map. Outposts have no people and cannot be entered.
+
+## Stage 4: polish
+- [ ] Sound: turbines, wind, sand, impacts
+- [ ] Movable debris, rider reactions, proper crashes
+- [ ] Tuning from real play, performance passes on real GPUs

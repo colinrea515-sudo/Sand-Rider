@@ -1,0 +1,8 @@
+{
+  "name": "the-long-erg",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Open-world desert speeder game. No build step.",
+  "scripts": { "start": "node tools/serve.mjs", "test": "node --test tests/*.test.mjs" }
+}
